@@ -114,12 +114,11 @@ button:disabled {
 }
 
 /* =====================================
-   WOODEN CHESSBOARD
+   CHESSBOARD
 ===================================== */
 
 .chessboard {
     display: grid;
-
     grid-template-columns: repeat(8, 1fr);
     grid-template-rows: repeat(8, 1fr);
 
@@ -144,7 +143,6 @@ button:disabled {
 
 .square {
     position: relative;
-
     display: flex;
     justify-content: center;
     align-items: center;
@@ -176,31 +174,30 @@ button:disabled {
    CHESS PIECES
 ===================================== */
 
-/* WHITE PIECES */
+/* All SVG pieces have identical dimensions */
 
-.piece-white {
-    color: #ffffff !important;
+.piece-image {
+    position: absolute;
 
-    -webkit-text-stroke: 1px #555555;
+    width: 85%;
+    height: 85%;
 
-    text-shadow:
-        0 2px 3px rgba(0, 0, 0, 0.4);
+    max-width: none;
+    max-height: none;
 
-    font-weight: normal;
+    object-fit: contain;
+    object-position: center;
+
+    display: block;
+    margin: auto;
+
+    inset: 7.5%;
+
+    user-select: none;
+    pointer-events: none;
 }
 
-/* BLACK PIECES */
-
-.piece-black {
-    color: #171717 !important;
-
-    -webkit-text-stroke: 0.7px #777777;
-
-    text-shadow:
-        0 2px 3px rgba(0, 0, 0, 0.4);
-
-    font-weight: normal;
-}
+/* TEXT PIECES (if used elsewhere) */
 
 .piece {
     display: block;
@@ -217,6 +214,24 @@ button:disabled {
     z-index: 1;
 }
 
+/* WHITE PIECES */
+
+.piece-white {
+    color: #ffffff !important;
+    -webkit-text-stroke: 1px #555555;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+    font-weight: normal;
+}
+
+/* BLACK PIECES */
+
+.piece-black {
+    color: #171717 !important;
+    -webkit-text-stroke: 0.7px #777777;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+    font-weight: normal;
+}
+
 /* COORDINATES */
 
 .square-coordinate {
@@ -230,6 +245,7 @@ button:disabled {
 
     opacity: 0.85;
     pointer-events: none;
+    z-index: 2;
 }
 
 .light .square-coordinate {
@@ -246,9 +262,7 @@ button:disabled {
 
 .results {
     background: #1e293b;
-
     padding: 25px;
-
     border-radius: 12px;
 
     width: 100%;
@@ -269,7 +283,9 @@ button:disabled {
     margin-bottom: 18px;
 }
 
-/* MOVE NAVIGATION */
+/* =====================================
+   MOVE NAVIGATION
+===================================== */
 
 .move-navigation {
     display: flex;
@@ -281,25 +297,69 @@ button:disabled {
     flex: 1;
 }
 
+/* =====================================
+   CHESS.COM-STYLE MOVE LIST
+===================================== */
+
 .move-classifications {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 12px;
 }
 
 .move-item {
-    width: 100%;
-    text-align: left;
-    background: #334155;
-    padding: 12px;
-    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    width: auto;
+
+    padding: 9px 11px;
+
+    border: none;
+    border-radius: 5px;
+
+    background: transparent;
+    color: #ffffff;
+
+    cursor: pointer;
+
+    font-size: 15px;
+    font-weight: 600;
+
+    transition: background 0.15s ease;
 }
 
 .move-item:hover {
-    background: #475569;
+    background: rgba(128, 128, 128, 0.15);
 }
 
-/* FOOTER */
+.move-item.active-move {
+    background: #2563eb;
+    color: white;
+}
+
+.move-number {
+    opacity: 0.55;
+    font-size: 13px;
+}
+
+.move-notation {
+    font-weight: 700;
+}
+
+.move-symbol {
+    font-size: 17px;
+    font-weight: 900;
+    margin-left: 2px;
+}
+
+/* =====================================
+   FOOTER
+===================================== */
 
 footer {
     text-align: center;
@@ -346,66 +406,14 @@ footer {
     .welcome {
         padding: 22px;
     }
-}
 
-/* Chess.com-style move list */
+    .piece-image {
+        width: 85%;
+        height: 85%;
+    }
 
-.move-classifications {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    margin-top: 12px;
-}
-
-.move-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 9px 11px;
-    border: none;
-    border-radius: 5px;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    font-size: 15px;
-    font-weight: 600;
-    transition: background 0.15s ease;
-}
-
-.move-item:hover {
-    background: rgba(128, 128, 128, 0.15);
-}
-
-.move-item.active-move {
-    background: #2563eb;
-    color: white;
-}
-
-.move-number {
-    opacity: 0.55;
-    font-size: 13px;
-}
-
-.move-notation {
-    font-weight: 700;
-}
-
-.move-symbol {
-    font-size: 17px;
-    font-weight: 900;
-    margin-left: 2px;
-}
-
-/* Make every chess piece the same size */
-
-.piece-image {
-    width: 85%;
-    height: 85%;
-    object-fit: contain;
-    display: block;
-    margin: auto;
-    position: absolute;
-    inset: 7.5%;
-    max-width: none;
-    max-height: none;
+    .move-item {
+        padding: 8px;
+        font-size: 14px;
+    }
 }
