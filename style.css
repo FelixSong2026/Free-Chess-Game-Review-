@@ -300,3 +300,30 @@ footer {
         padding: 22px;
     }
 }
+/* Layout fix */
+.analysis {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    gap: 25px;
+}
+
+.chessboard {
+    width: min(100%, 520px);
+    flex-shrink: 0;
+}
+
+.results {
+    width: 100%;
+    max-width: 520px;
+}
+
+/* Force wooden board colors */
+.chessboard .light {
+    background: #e8c18b !important;
+}
+
+.chessboard .dark {
+    background: #956044 !important;
+}
