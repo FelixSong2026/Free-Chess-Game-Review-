@@ -347,3 +347,51 @@ footer {
         padding: 22px;
     }
 }
+
+/* Chess.com-style move list */
+
+.move-classifications {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 12px;
+}
+
+.move-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 9px 11px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    transition: background 0.15s ease;
+}
+
+.move-item:hover {
+    background: rgba(128, 128, 128, 0.15);
+}
+
+.move-item.active-move {
+    background: #2563eb;
+    color: white;
+}
+
+.move-number {
+    opacity: 0.55;
+    font-size: 13px;
+}
+
+.move-notation {
+    font-weight: 700;
+}
+
+.move-symbol {
+    font-size: 17px;
+    font-weight: 900;
+    margin-left: 2px;
+}
