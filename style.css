@@ -395,3 +395,17 @@ footer {
     font-weight: 900;
     margin-left: 2px;
 }
+
+/* Make every chess piece the same size */
+
+.piece-image {
+    width: 85%;
+    height: 85%;
+    object-fit: contain;
+    display: block;
+    margin: auto;
+    position: absolute;
+    inset: 7.5%;
+    max-width: none;
+    max-height: none;
+}
