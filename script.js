@@ -24,7 +24,7 @@ let currentIndex = 0;
 let moveResults = [];
 
 /* =====================================
-   STOCKFISH ENGINE
+   START STOCKFISH 19
 ===================================== */
 
 function startEngine() {
@@ -48,8 +48,7 @@ function startEngine() {
                 const mate = message.match(/score mate (-?\d+)/);
 
                 if (cp) {
-                    activeRequest.score =
-                        Number(cp[1]) / 100;
+                    activeRequest.score = Number(cp[1]) / 100;
                 }
 
                 if (mate) {
@@ -69,9 +68,10 @@ function startEngine() {
             }
         };
 
-        engine.onerror = function() {
+        engine.onerror = function(error) {
             engineReady = false;
             status.textContent = "Stockfish failed to load.";
+            console.error(error);
         };
 
         engine.postMessage("uci");
@@ -117,36 +117,15 @@ function whiteScore(score, fen) {
 }
 
 /* =====================================
-   CHESSBOARD
+   SVG CHESS PIECES
 ===================================== */
 
 function drawBoard(chess) {
 
     board.innerHTML = "";
 
-    const pieces = {
-        w: {
-            k: "♔",
-            q: "♕",
-            r: "♖",
-            b: "♗",
-            n: "♘",
-            p: "♙"
-        },
-
-        b: {
-            k: "♚",
-            q: "♛",
-            r: "♜",
-            b: "♝",
-            n: "♞",
-            p: "♟"
-        }
-    };
-
     const position = chess.board();
 
-    // Black at top, White at bottom.
     for (let row = 0; row < 8; row++) {
 
         for (let col = 0; col < 8; col++) {
@@ -161,18 +140,31 @@ function drawBoard(chess) {
 
             if (piece) {
 
-                const symbol = document.createElement("span");
+                const img = document.createElement("img");
 
-                symbol.className =
-                    "piece " +
-                    (piece.color === "w"
-                        ? "piece-white"
-                        : "piece-black");
+                const color =
+                    piece.color === "w" ? "w" : "b";
 
-                symbol.textContent =
-                    pieces[piece.color][piece.type];
+                const type = {
+                    k: "K",
+                    q: "Q",
+                    r: "R",
+                    b: "B",
+                    n: "N",
+                    p: "P"
+                }[piece.type];
 
-                square.appendChild(symbol);
+                img.src =
+                    `https://lichess1.org/assets/piece/cburnett/${color}${type}.svg`;
+
+                img.alt =
+                    `${color === "w" ? "White" : "Black"} ${piece.type}`;
+
+                img.className = "piece-image";
+
+                img.draggable = false;
+
+                square.appendChild(img);
             }
 
             // Rank coordinates
@@ -203,7 +195,7 @@ function drawBoard(chess) {
 }
 
 /* =====================================
-   MOVE NAVIGATION
+   SHOW GAME POSITION
 ===================================== */
 
 function showPosition(index) {
@@ -247,7 +239,7 @@ function showPosition(index) {
 }
 
 /* =====================================
-   MOVE LIST
+   MOVE NAVIGATION
 ===================================== */
 
 function displayMoves() {
@@ -282,6 +274,7 @@ function displayMoves() {
     };
 
     navigation.append(previous, next);
+
     moveList.appendChild(navigation);
 
     const list = document.createElement("div");
@@ -314,7 +307,7 @@ function displayMoves() {
 }
 
 /* =====================================
-   MOVE CLASSIFICATION
+   MOVE CLASSIFICATIONS
 ===================================== */
 
 function classifyMove(loss) {
@@ -329,7 +322,7 @@ function classifyMove(loss) {
 }
 
 /* =====================================
-   PGN GAME ANALYSIS
+   ANALYZE PGN
 ===================================== */
 
 analyzeBtn.addEventListener("click", async function() {
@@ -342,7 +335,7 @@ analyzeBtn.addEventListener("click", async function() {
     }
 
     if (!engineReady) {
-        status.textContent = "Please wait for Stockfish.";
+        status.textContent = "Please wait for Stockfish 19.";
         return;
     }
 
@@ -364,10 +357,10 @@ analyzeBtn.addEventListener("click", async function() {
         positions = chess.history({ verbose: true });
 
         if (positions.length === 0) {
-            throw new Error("No chess moves found in this PGN.");
+            throw new Error("No moves found in this PGN.");
         }
 
-        // Build every position in the game.
+        // Create all game positions
         const replay = new Chess();
 
         const fens = [replay.fen()];
@@ -383,7 +376,7 @@ analyzeBtn.addEventListener("click", async function() {
 
         const scores = [];
 
-        // Analyze each position.
+        // Analyze every position
         for (let i = 0; i < fens.length; i++) {
 
             status.textContent =
@@ -409,7 +402,7 @@ analyzeBtn.addEventListener("click", async function() {
             });
         }
 
-        // Classify each played move.
+        // Classify played moves
         for (let i = 1; i < moveResults.length; i++) {
 
             const whiteMoved = i % 2 === 1;
@@ -445,7 +438,7 @@ analyzeBtn.addEventListener("click", async function() {
 });
 
 /* =====================================
-   START WEBSITE
+   INITIALIZE WEBSITE
 ===================================== */
 
 drawBoard(new Chess());
