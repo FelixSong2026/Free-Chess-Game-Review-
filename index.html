@@ -4,9 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FreeChessReview</title>
-   <link rel="stylesheet" href="style.css?v=3">
+
+    <title>FreeChessReview - Free Chess Analysis</title>
+
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
+
 <body>
 
     <header>
@@ -15,35 +18,57 @@
     </header>
 
     <main>
+
         <section class="welcome">
             <h2>Analyze Your Chess Games</h2>
             <p>Upload your PGN file and discover how to improve.</p>
 
             <label for="pgnFile">Upload Your Chess Game</label>
-            <input type="file" id="pgnFile" accept=".pgn">
 
-            <button id="analyzeBtn">Analyze Game</button>
+            <input
+                type="file"
+                id="pgnFile"
+                accept=".pgn"
+            >
+
+            <button id="analyzeBtn">
+                Analyze Game
+            </button>
         </section>
 
         <section class="analysis">
-            <div class="chessboard" id="board">
-                Your chessboard will appear here.
+
+            <div class="board-container">
+                <div class="chessboard" id="board">
+                    Your chessboard will appear here.
+                </div>
             </div>
 
             <div class="results">
+
                 <h2>Game Analysis</h2>
+
                 <p id="status">Waiting for a game...</p>
+
                 <div id="evaluation">Evaluation: --</div>
+
                 <div id="bestMove">Best Move: --</div>
-                <div id="moveList">Move list will appear here.</div>
+
+                <div id="moveList">
+                    Move list will appear here.
+                </div>
+
             </div>
+
         </section>
+
     </main>
 
     <footer>
         <p>FreeChessReview © 2026 | Free and Open Source</p>
     </footer>
 
-    <script type="module" src="script.js?v=2"></script>
+    <script type="module" src="script.js?v=4"></script>
+
 </body>
 </html>
