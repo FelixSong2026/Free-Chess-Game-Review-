@@ -4,6 +4,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 /* =========================================
    FREE CHESS REVIEW
    Stockfish 19 + Lichess Opening Explorer
+   Chess.com-style Move Classifications
 ========================================= */
 
 const pgnFile = document.getElementById("pgnFile");
@@ -26,6 +27,72 @@ let moveResults = [];
 let currentIndex = 0;
 
 /* =========================================
+   CLASSIFICATION SYMBOLS
+========================================= */
+
+const classifications = {
+    BRILLIANT: {
+        symbol: "!!",
+        label: "Brilliant",
+        color: "#20a464"
+    },
+
+    GREAT: {
+        symbol: "!",
+        label: "Great Move",
+        color: "#20a464"
+    },
+
+    BEST: {
+        symbol: "★",
+        label: "Best Move",
+        color: "#20a464"
+    },
+
+    EXCELLENT: {
+        symbol: "✓",
+        label: "Excellent",
+        color: "#20a464"
+    },
+
+    GOOD: {
+        symbol: "",
+        label: "Good",
+        color: "#8b929e"
+    },
+
+    BOOK: {
+        symbol: "📖",
+        label: "Book Move",
+        color: "#8b929e"
+    },
+
+    INACCURACY: {
+        symbol: "?!",
+        label: "Inaccuracy",
+        color: "#e0a52b"
+    },
+
+    MISTAKE: {
+        symbol: "?",
+        label: "Mistake",
+        color: "#e58b35"
+    },
+
+    BLUNDER: {
+        symbol: "??",
+        label: "Blunder",
+        color: "#e05252"
+    },
+
+    START: {
+        symbol: "",
+        label: "Starting Position",
+        color: "#8b929e"
+    }
+};
+
+/* =========================================
    START STOCKFISH
 ========================================= */
 
@@ -46,11 +113,18 @@ function startEngine() {
             }
 
             if (activeRequest && message.startsWith("info ")) {
-                const cp = message.match(/score cp (-?\d+)/);
-                const mate = message.match(/score mate (-?\d+)/);
+
+                const cp = message.match(
+                    /score cp (-?\d+)/
+                );
+
+                const mate = message.match(
+                    /score mate (-?\d+)/
+                );
 
                 if (cp) {
-                    activeRequest.score = Number(cp[1]) / 100;
+                    activeRequest.score =
+                        Number(cp[1]) / 100;
                 }
 
                 if (mate) {
@@ -59,7 +133,10 @@ function startEngine() {
                 }
             }
 
-            if (activeRequest && message.startsWith("bestmove ")) {
+            if (
+                activeRequest &&
+                message.startsWith("bestmove ")
+            ) {
                 const request = activeRequest;
                 activeRequest = null;
 
@@ -72,14 +149,18 @@ function startEngine() {
 
         engine.onerror = function(error) {
             engineReady = false;
-            status.textContent = "Stockfish failed to load.";
+            status.textContent =
+                "Stockfish failed to load.";
+
             console.error(error);
         };
 
         engine.postMessage("uci");
 
     } catch (error) {
-        status.textContent = "Could not start Stockfish.";
+        status.textContent =
+            "Could not start Stockfish.";
+
         console.error(error);
     }
 }
@@ -89,6 +170,7 @@ function startEngine() {
 ========================================= */
 
 function evaluatePosition(fen) {
+
     return new Promise((resolve, reject) => {
 
         if (!engine || !engineReady) {
@@ -112,20 +194,23 @@ function evaluatePosition(fen) {
     });
 }
 
+/* Convert engine evaluation to White's perspective. */
+
 function whiteScore(score, fen) {
-    return fen.split(" ")[1] === "w" ? score : -score;
+
+    return fen.split(" ")[1] === "w"
+        ? score
+        : -score;
 }
 
 /* =========================================
    LICHESS OPENING DATABASE
 ========================================= */
 
-// Checks whether a played move exists in
-// the Lichess Masters opening database.
-
 async function checkBookMove(fen, playedUci) {
 
     try {
+
         const params = new URLSearchParams({
             fen: fen,
             moves: "20",
@@ -148,18 +233,19 @@ async function checkBookMove(fen, playedUci) {
             return false;
         }
 
-        return data.moves.some(move => {
-            return move.uci === playedUci;
-        });
+        return data.moves.some(move =>
+            move.uci === playedUci
+        );
 
     } catch (error) {
+
         console.warn("Opening database error:", error);
         return false;
     }
 }
 
 /* =========================================
-   CHESSBOARD WITH REAL SVG PIECES
+   CHESSBOARD
 ========================================= */
 
 function drawBoard(chess) {
@@ -184,7 +270,8 @@ function drawBoard(chess) {
 
                 const img = document.createElement("img");
 
-                const color = piece.color === "w" ? "w" : "b";
+                const color =
+                    piece.color === "w" ? "w" : "b";
 
                 const type = {
                     k: "K",
@@ -208,6 +295,7 @@ function drawBoard(chess) {
             }
 
             if (col === 0) {
+
                 const rank = document.createElement("span");
 
                 rank.className = "square-coordinate";
@@ -217,6 +305,7 @@ function drawBoard(chess) {
             }
 
             if (row === 7) {
+
                 const file = document.createElement("span");
 
                 file.className = "square-coordinate";
@@ -231,20 +320,77 @@ function drawBoard(chess) {
 }
 
 /* =========================================
+   BRILLIANT MOVE DETECTION
+========================================= */
+
+function isBrilliantMove(fen, playedMove, loss) {
+
+    if (loss > 0.15) return false;
+
+    // A potential sacrifice must be a piece sacrifice.
+    if (!["n", "b", "r", "q"].includes(playedMove.piece)) {
+        return false;
+    }
+
+    try {
+
+        const after = new Chess(fen);
+
+        after.move({
+            from: playedMove.from,
+            to: playedMove.to,
+            promotion: playedMove.promotion
+        });
+
+        // Check whether the opponent can capture
+        // the moved piece on its destination square.
+
+        const opponentMoves = after.moves({
+            verbose: true
+        });
+
+        return opponentMoves.some(move =>
+            move.to === playedMove.to &&
+            move.captured
+        );
+
+    } catch (error) {
+        return false;
+    }
+}
+
+/* =========================================
    MOVE CLASSIFICATIONS
 ========================================= */
 
-function classifyMove(loss, isBook, isBest) {
+function classifyMove(
+    loss,
+    improvement,
+    isBook,
+    isBest,
+    brilliant
+) {
 
-    // Opening book takes priority.
+    // Opening database takes priority.
     if (isBook) return "BOOK";
 
-    // BEST means exactly the engine's top move.
+    // Actual engine's top move.
     if (isBest) return "BEST";
 
+    // Sound potential sacrifice.
+    if (brilliant) return "BRILLIANT";
+
+    // Strong improvement in the position.
+    if (improvement >= 0.30 && loss <= 0.15) {
+        return "GREAT";
+    }
+
     if (loss <= 0.15) return "EXCELLENT";
+
     if (loss <= 0.30) return "GOOD";
+
     if (loss <= 0.60) return "INACCURACY";
+
     if (loss <= 1.50) return "MISTAKE";
 
     return "BLUNDER";
@@ -285,7 +431,7 @@ function showPosition(index) {
 }
 
 /* =========================================
-   MOVE NAVIGATION
+   DISPLAY CHESS.COM-STYLE MOVE SYMBOLS
 ========================================= */
 
 function displayMoves() {
@@ -293,9 +439,13 @@ function displayMoves() {
     moveList.innerHTML = "";
 
     if (moveResults.length === 0) {
-        moveList.textContent = "Move list will appear here.";
+        moveList.textContent =
+            "Move list will appear here.";
+
         return;
     }
+
+    // Navigation buttons.
 
     const navigation = document.createElement("div");
 
@@ -304,6 +454,7 @@ function displayMoves() {
     const previous = document.createElement("button");
 
     previous.textContent = "← Previous";
+
     previous.disabled = currentIndex === 0;
 
     previous.onclick = () => {
@@ -313,14 +464,19 @@ function displayMoves() {
     const next = document.createElement("button");
 
     next.textContent = "Next →";
-    next.disabled = currentIndex >= positions.length;
+
+    next.disabled =
+        currentIndex >= positions.length;
 
     next.onclick = () => {
         showPosition(currentIndex + 1);
     };
 
     navigation.append(previous, next);
+
     moveList.appendChild(navigation);
+
+    // Move list.
 
     const list = document.createElement("div");
 
@@ -335,14 +491,55 @@ function displayMoves() {
         item.className = "move-item";
 
         const moveNumber = Math.ceil(index / 2);
+
         const side = index % 2 === 1 ? "." : "...";
 
-        item.textContent =
-            `${moveNumber}${side} ${result.san} — ${result.classification}`;
-
         if (index === currentIndex) {
-            item.style.background = "#2563eb";
+            item.classList.add("active-move");
         }
+
+        // Move number.
+
+        const number = document.createElement("span");
+
+        number.className = "move-number";
+
+        number.textContent =
+            `${moveNumber}${side}`;
+
+        // SAN notation.
+
+        const notation = document.createElement("span");
+
+        notation.className = "move-notation";
+        notation.textContent = result.san;
+
+        // Classification symbol.
+
+        const classification =
+            classifications[result.classification];
+
+        const symbol = document.createElement("span");
+
+        symbol.className = "move-symbol";
+
+        symbol.textContent = classification.symbol;
+
+        symbol.style.color = classification.color;
+
+        symbol.title = classification.label;
+
+        item.append(number, notation);
+
+        if (classification.symbol) {
+            item.appendChild(symbol);
+        }
+
+        item.title =
+            `${result.san} — ${classification.label}` +
+            (result.loss !== undefined
+                ? ` (Loss: ${result.loss.toFixed(2)})`
+                : "");
 
         item.onclick = () => {
             showPosition(index);
@@ -360,14 +557,24 @@ function displayMoves() {
 
 function buildGamePositions(chess) {
 
-    positions = chess.history({ verbose: true });
+    positions = chess.history({
+        verbose: true
+    });
 
-    const replay = new Chess();
+    // Preserve custom starting positions from PGN.
+
+    const initialFen = chess.header().FEN;
+
+    const replay = initialFen
+        ? new Chess(initialFen)
+        : new Chess();
 
     fens = [replay.fen()];
 
     for (const move of positions) {
+
         replay.move(move);
+
         fens.push(replay.fen());
     }
 }
@@ -381,12 +588,16 @@ analyzeBtn.addEventListener("click", async function() {
     const file = pgnFile.files[0];
 
     if (!file) {
-        status.textContent = "Please upload a PGN file.";
+        status.textContent =
+            "Please upload a PGN file.";
+
         return;
     }
 
     if (!engineReady) {
-        status.textContent = "Please wait for Stockfish 19.";
+        status.textContent =
+            "Please wait for Stockfish 19.";
+
         return;
     }
 
@@ -422,7 +633,8 @@ analyzeBtn.addEventListener("click", async function() {
             status.textContent =
                 `Stockfish analyzing ${i + 1} of ${fens.length}...`;
 
-            const result = await evaluatePosition(fens[i]);
+            const result =
+                await evaluatePosition(fens[i]);
 
             scores.push(
                 whiteScore(result.score, fens[i])
@@ -438,10 +650,12 @@ analyzeBtn.addEventListener("click", async function() {
 
                 bestMove: result.bestMove,
 
-                classification: i === 0 ? "START" : "Pending",
+                classification:
+                    i === 0 ? "START" : "Pending",
 
                 isBook: false,
-                isBest: false
+                isBest: false,
+                loss: 0
             });
         }
 
@@ -473,10 +687,9 @@ analyzeBtn.addEventListener("click", async function() {
             if (!isBook) {
                 stillInBook = false;
             }
-
         }
 
-        /* STEP 3: CLASSIFY MOVES */
+        /* STEP 3: CLASSIFY EVERY MOVE */
 
         for (let i = 1; i < moveResults.length; i++) {
 
@@ -495,6 +708,8 @@ analyzeBtn.addEventListener("click", async function() {
 
             moveResults[i].isBest = isBest;
 
+            // All evaluations are from White's perspective.
+
             const whiteMoved = i % 2 === 1;
 
             const improvement = whiteMoved
@@ -505,11 +720,23 @@ analyzeBtn.addEventListener("click", async function() {
 
             moveResults[i].loss = loss;
 
+            // Detect a potential sound sacrifice.
+
+            const brilliant = !isBest &&
+                !moveResults[i].isBook &&
+                isBrilliantMove(
+                    fens[i - 1],
+                    playedMove,
+                    loss
+                );
+
             moveResults[i].classification =
                 classifyMove(
                     loss,
+                    improvement,
                     moveResults[i].isBook,
-                    isBest
+                    isBest,
+                    brilliant
                 );
         }
 
