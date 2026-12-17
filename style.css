@@ -1,4 +1,8 @@
 
+/* =================================
+   FreeChessReview - Main Styles
+================================= */
+
 * {
     margin: 0;
     padding: 0;
@@ -10,6 +14,8 @@ body {
     color: white;
     font-family: Arial, sans-serif;
 }
+
+/* Header */
 
 header {
     background: #172033;
@@ -28,11 +34,15 @@ header p {
     margin-top: 10px;
 }
 
+/* Main layout */
+
 main {
-    max-width: 1100px;
+    max-width: 1200px;
     margin: 40px auto;
     padding: 20px;
 }
+
+/* Upload section */
 
 .welcome {
     background: #1e293b;
@@ -44,6 +54,7 @@ main {
 
 .welcome h2 {
     margin-bottom: 12px;
+    font-size: 25px;
 }
 
 .welcome p {
@@ -51,11 +62,19 @@ main {
     margin-bottom: 20px;
 }
 
-input {
+.welcome label {
+    display: block;
+    margin-bottom: 12px;
+}
+
+input[type="file"] {
     display: block;
     margin: 20px auto;
     max-width: 100%;
+    color: white;
 }
+
+/* Buttons */
 
 button {
     background: #2563eb;
@@ -65,64 +84,131 @@ button {
     border-radius: 8px;
     cursor: pointer;
     font-size: 16px;
+    transition: background 0.2s;
 }
 
 button:hover {
     background: #1d4ed8;
 }
 
+button:disabled {
+    background: #475569;
+    cursor: not-allowed;
+}
+
+/* Analysis layout */
+
 .analysis {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 25px;
     align-items: start;
 }
+
+/* =================================
+   Chessboard - Wooden Style
+================================= */
 
 .chessboard {
     display: grid;
     grid-template-columns: repeat(8, 1fr);
     grid-template-rows: repeat(8, 1fr);
+
     width: 100%;
-    max-width: 480px;
+    max-width: 520px;
     aspect-ratio: 1 / 1;
+
     min-height: 0;
     padding: 0;
+    margin: 0 auto;
+
     overflow: hidden;
-    border: 5px solid #475569;
-    border-radius: 6px;
+    border: 5px solid #493323;
+    border-radius: 5px;
+
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.4);
+    direction: ltr;
 }
 
 .square {
+    position: relative;
+
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: clamp(20px, 5vw, 48px);
+
+    min-width: 0;
+    min-height: 0;
     aspect-ratio: 1 / 1;
+
+    font-size: clamp(25px, 5vw, 58px);
+    line-height: 1;
+    user-select: none;
 }
 
+/* Wooden board colors */
+
 .light {
-    background: #eeeed2;
+    background: #e8c18b;
 }
 
 .dark {
-    background: #769656;
+    background: #956044;
 }
 
+/* Chess pieces */
+
 .piece {
-    cursor: default;
+    display: block;
+
+    font-family: "DejaVu Sans", "Arial Unicode MS", sans-serif;
+    font-size: 0.88em;
     line-height: 1;
+
+    cursor: default;
+    z-index: 1;
+
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
+
+/* Coordinates */
+
+.square-coordinate {
+    position: absolute;
+    left: 3px;
+    bottom: 2px;
+
+    font-size: 10px;
+    font-weight: bold;
+
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+.light .square-coordinate {
+    color: #956044;
+}
+
+.dark .square-coordinate {
+    color: #f4dfbd;
+}
+
+/* =================================
+   Game Analysis Panel
+================================= */
 
 .results {
     background: #1e293b;
     padding: 25px;
     border-radius: 12px;
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .results h2 {
     color: #60a5fa;
     margin-bottom: 20px;
+    font-size: 24px;
 }
 
 .results p,
@@ -131,10 +217,38 @@ button:hover {
     color: #cbd5e1;
 }
 
-#moveList {
-    overflow-wrap: anywhere;
-    line-height: 1.8;
+/* Move navigation */
+
+.move-navigation {
+    display: flex;
+    gap: 12px;
+    margin: 20px 0;
 }
+
+.move-navigation button {
+    flex: 1;
+}
+
+.move-classifications {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.move-item {
+    width: 100%;
+    text-align: left;
+    background: #334155;
+    padding: 12px;
+    font-size: 14px;
+}
+
+.move-item:hover {
+    background: #475569;
+}
+
+/* Footer */
 
 footer {
     text-align: center;
@@ -142,16 +256,47 @@ footer {
     color: #94a3b8;
 }
 
+/* =================================
+   Mobile Responsive Design
+================================= */
+
 @media (max-width: 700px) {
-    .analysis {
-        grid-template-columns: 1fr;
+
+    main {
+        margin: 20px auto;
+        padding: 12px;
+    }
+
+    header {
+        padding: 22px;
     }
 
     header h1 {
         font-size: 25px;
     }
 
-    main {
-        margin: 15px auto;
+    .analysis {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .chessboard {
+        max-width: 100%;
+    }
+
+    .square {
+        font-size: clamp(24px, 9vw, 48px);
+    }
+
+    .square-coordinate {
+        font-size: 8px;
+    }
+
+    .results {
+        padding: 20px;
+    }
+
+    .welcome {
+        padding: 22px;
     }
 }
