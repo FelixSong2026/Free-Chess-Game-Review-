@@ -1,0 +1,50 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreeChessReview</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>♟ FreeChessReview</h1>
+        <p>Free Chess Analysis Powered by Stockfish 19</p>
+    </header>
+
+    <main>
+        <section class="welcome">
+            <h2>Analyze Your Chess Games</h2>
+            <p>Upload your PGN file and discover how to improve.</p>
+
+            <label for="pgnFile">Upload Your Chess Game</label>
+            <input type="file" id="pgnFile" accept=".pgn">
+
+            <button id="analyzeBtn">Analyze Game</button>
+        </section>
+
+        <section class="analysis">
+            <div class="chessboard" id="board">
+                Your chessboard will appear here.
+            </div>
+
+            <div class="results">
+                <h2>Game Analysis</h2>
+                <p id="status">Waiting for a game...</p>
+                <div id="evaluation">Evaluation: --</div>
+                <div id="bestMove">Best Move: --</div>
+                <div id="moveList">Move list will appear here.</div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>FreeChessReview © 2026 | Free and Open Source</p>
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
