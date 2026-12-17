@@ -75,23 +75,49 @@ button:hover {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 25px;
+    align-items: start;
 }
 
 .chessboard {
-    background: #334155;
-    min-height: 350px;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    width: 100%;
+    max-width: 480px;
+    aspect-ratio: 1 / 1;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 5px solid #475569;
+    border-radius: 6px;
+}
+
+.square {
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 12px;
-    text-align: center;
-    padding: 20px;
+    font-size: clamp(20px, 5vw, 48px);
+    aspect-ratio: 1 / 1;
+}
+
+.light {
+    background: #eeeed2;
+}
+
+.dark {
+    background: #769656;
+}
+
+.piece {
+    cursor: default;
+    line-height: 1;
 }
 
 .results {
     background: #1e293b;
     padding: 25px;
     border-radius: 12px;
+    min-width: 0;
 }
 
 .results h2 {
@@ -103,6 +129,11 @@ button:hover {
 .results div {
     margin-bottom: 18px;
     color: #cbd5e1;
+}
+
+#moveList {
+    overflow-wrap: anywhere;
+    line-height: 1.8;
 }
 
 footer {
@@ -118,5 +149,9 @@ footer {
 
     header h1 {
         font-size: 25px;
+    }
+
+    main {
+        margin: 15px auto;
     }
 }
