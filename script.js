@@ -6,6 +6,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
    Stockfish 19 + Lichess Opening Explorer
    PGN UPLOAD + PGN PASTE
    Expected-Points Classifications
+   SHOW BEST MOVE FEATURE
 ========================================= */
 
 const pgnFile = document.getElementById("pgnFile");
@@ -26,6 +27,8 @@ let positions = [];
 let fens = [];
 let moveResults = [];
 let currentIndex = 0;
+
+let bestMoveVisible = false;
 
 /* =========================================
    PGN COPY AND PASTE INPUT
@@ -160,15 +163,6 @@ const classifications = {
    EXPECTED POINTS CONVERSION
 ========================================= */
 
-// Converts Stockfish evaluation into an
-// approximate expected-points value.
-//
-// Positive score = better for White.
-// Negative score = better for Black.
-//
-// This is an approximation, not Chess.com's
-// proprietary expected-points formula.
-
 function expectedPoints(score) {
 
     const boundedScore = Math.max(
@@ -179,6 +173,30 @@ function expectedPoints(score) {
     return 1 / (
         1 + Math.exp(-1.1 * boundedScore)
     );
+}
+
+/* =========================================
+   UCI MOVE HELPERS
+========================================= */
+
+function isValidUci(uci) {
+
+    return typeof uci === "string" &&
+        /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci);
+}
+
+function formatUciMove(uci) {
+
+    if (!isValidUci(uci)) {
+        return "No legal move available";
+    }
+
+    const from = uci.substring(0, 2);
+    const to = uci.substring(2, 4);
+    const promotion = uci.substring(4);
+
+    return `${from} → ${to}` +
+        (promotion ? ` = ${promotion.toUpperCase()}` : "");
 }
 
 /* =========================================
@@ -223,13 +241,11 @@ function startEngine() {
                 );
 
                 if (cp) {
-
                     activeRequest.score =
                         Number(cp[1]) / 100;
                 }
 
                 if (mate) {
-
                     activeRequest.score =
                         Number(mate[1]) > 0
                             ? 100
@@ -459,8 +475,6 @@ function classifyMove({
         return "GREAT";
     }
 
-    // Expected-points thresholds.
-
     if (loss <= 0.02) {
         return "EXCELLENT";
     }
@@ -481,6 +495,223 @@ function classifyMove({
 }
 
 /* =========================================
+   DRAW BEST MOVE ARROW
+========================================= */
+
+function drawBestMoveArrow(uci) {
+
+    if (!isValidUci(uci)) {
+        return;
+    }
+
+    // Make the board the reference for the SVG overlay.
+
+    board.style.position = "relative";
+
+    const from = uci.substring(0, 2);
+    const to = uci.substring(2, 4);
+
+    const files = "abcdefgh";
+
+    const fromCol = files.indexOf(from[0]);
+    const fromRow = 8 - Number(from[1]);
+
+    const toCol = files.indexOf(to[0]);
+    const toRow = 8 - Number(to[1]);
+
+    // Calculate square centers in an 800 x 800 viewBox.
+
+    const x1 = fromCol * 100 + 50;
+    const y1 = fromRow * 100 + 50;
+
+    const x2 = toCol * 100 + 50;
+    const y2 = toRow * 100 + 50;
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+
+    const distance = Math.hypot(dx, dy);
+
+    if (distance === 0) return;
+
+    // Keep the arrow slightly away from piece centers.
+
+    const startOffset = 25;
+    const endOffset = 34;
+
+    const startX =
+        x1 + dx / distance * startOffset;
+
+    const startY =
+        y1 + dy / distance * startOffset;
+
+    const endX =
+        x2 - dx / distance * endOffset;
+
+    const endY =
+        y2 - dy / distance * endOffset;
+
+    const svgNS = "http://www.w3.org/2000/svg";
+
+    const svg = document.createElementNS(
+        svgNS,
+        "svg"
+    );
+
+    svg.setAttribute("viewBox", "0 0 800 800");
+
+    svg.setAttribute("preserveAspectRatio", "none");
+
+    svg.setAttribute("width", "100%");
+    svg.setAttribute("height", "100%");
+
+    svg.setAttribute("aria-label", "Engine best move arrow");
+
+    svg.style.cssText = `
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 10;
+        pointer-events: none;
+        overflow: visible;
+    `;
+
+    // Define arrowhead.
+
+    const defs = document.createElementNS(
+        svgNS,
+        "defs"
+    );
+
+    const marker = document.createElementNS(
+        svgNS,
+        "marker"
+    );
+
+    marker.setAttribute("id", "bestMoveArrowHead");
+    marker.setAttribute("markerWidth", "8");
+    marker.setAttribute("markerHeight", "8");
+    marker.setAttribute("refX", "5");
+    marker.setAttribute("refY", "5");
+    marker.setAttribute("orient", "auto");
+    marker.setAttribute("markerUnits", "strokeWidth");
+    marker.setAttribute("viewBox", "0 0 10 10");
+
+    const arrowHead = document.createElementNS(
+        svgNS,
+        "path"
+    );
+
+    arrowHead.setAttribute(
+        "d",
+        "M 0 0 L 10 5 L 0 10 z"
+    );
+
+    arrowHead.setAttribute("fill", "#16a34a");
+
+    marker.appendChild(arrowHead);
+    defs.appendChild(marker);
+    svg.appendChild(defs);
+
+    // Highlight the starting and destination squares.
+
+    [from, to].forEach(squareName => {
+
+        const col = files.indexOf(squareName[0]);
+        const row = 8 - Number(squareName[1]);
+
+        const rect = document.createElementNS(
+            svgNS,
+            "rect"
+        );
+
+        rect.setAttribute("x", col * 100 + 5);
+        rect.setAttribute("y", row * 100 + 5);
+        rect.setAttribute("width", 90);
+        rect.setAttribute("height", 90);
+        rect.setAttribute("rx", 9);
+        rect.setAttribute("fill", "#22c55e");
+        rect.setAttribute("opacity", "0.20");
+
+        svg.appendChild(rect);
+    });
+
+    // Draw green arrow.
+
+    const line = document.createElementNS(
+        svgNS,
+        "line"
+    );
+
+    line.setAttribute("x1", startX);
+    line.setAttribute("y1", startY);
+    line.setAttribute("x2", endX);
+    line.setAttribute("y2", endY);
+
+    line.setAttribute("stroke", "#16a34a");
+    line.setAttribute("stroke-width", "14");
+    line.setAttribute("stroke-linecap", "round");
+
+    line.setAttribute(
+        "marker-end",
+        "url(#bestMoveArrowHead)"
+    );
+
+    line.setAttribute("opacity", "0.95");
+
+    svg.appendChild(line);
+
+    board.appendChild(svg);
+}
+
+/* =========================================
+   SHOW / HIDE BEST MOVE
+========================================= */
+
+function toggleBestMove() {
+
+    const result = moveResults[currentIndex];
+
+    if (
+        !result ||
+        !isValidUci(result.bestMove)
+    ) {
+
+        status.textContent =
+            "No legal best move is available in this position.";
+
+        return;
+    }
+
+    bestMoveVisible = !bestMoveVisible;
+
+    // Redraw selected position and arrow.
+
+    const chess = new Chess(fens[currentIndex]);
+
+    drawBoard(chess, currentIndex);
+
+    if (bestMoveVisible) {
+
+        drawBestMoveArrow(result.bestMove);
+
+        status.textContent =
+            "Engine best move: " +
+            formatUciMove(result.bestMove);
+
+    } else {
+
+        status.textContent =
+            currentIndex === 0
+                ? "Starting position"
+                : "Position after " + currentIndex + " moves";
+    }
+
+    displayMoves();
+}
+
+/* =========================================
    DRAW CHESSBOARD
 ========================================= */
 
@@ -488,9 +719,9 @@ function drawBoard(chess, moveIndex = currentIndex) {
 
     board.innerHTML = "";
 
-    const position = chess.board();
+    board.style.position = "relative";
 
-    // The move that led to this position.
+    const position = chess.board();
 
     const lastMove = moveIndex > 0
         ? positions[moveIndex - 1]
@@ -556,9 +787,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 square.appendChild(img);
             }
 
-            /* =================================
-               CLASSIFICATION BADGE
-            ================================= */
+            /* MOVE CLASSIFICATION BADGE */
 
             if (
                 lastMove &&
@@ -587,23 +816,17 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 Object.assign(badge.style, {
 
                     position: "absolute",
-
                     top: "2px",
-
                     right: "2px",
 
                     width: "23px",
-
                     height: "23px",
-
                     minWidth: "23px",
 
                     borderRadius: "50%",
 
                     display: "flex",
-
                     alignItems: "center",
-
                     justifyContent: "center",
 
                     background:
@@ -625,13 +848,10 @@ function drawBoard(chess, moveIndex = currentIndex) {
                             : "13px",
 
                     fontWeight: "900",
-
                     lineHeight: "1",
 
                     zIndex: "5",
-
                     pointerEvents: "none",
-
                     boxSizing: "border-box"
                 });
 
@@ -669,6 +889,19 @@ function drawBoard(chess, moveIndex = currentIndex) {
             board.appendChild(square);
         }
     }
+
+    // Show the arrow again when the board is redrawn.
+
+    if (
+        bestMoveVisible &&
+        moveResults[moveIndex] &&
+        isValidUci(moveResults[moveIndex].bestMove)
+    ) {
+
+        drawBestMoveArrow(
+            moveResults[moveIndex].bestMove
+        );
+    }
 }
 
 /* =========================================
@@ -686,6 +919,10 @@ function showPosition(index) {
 
     currentIndex = index;
 
+    // Reset the arrow when changing positions.
+
+    bestMoveVisible = false;
+
     const chess = new Chess(fens[index]);
 
     drawBoard(chess, index);
@@ -697,7 +934,7 @@ function showPosition(index) {
         : "Evaluation: --";
 
     bestMove.textContent = result
-        ? "Best Move: " + result.bestMove
+        ? "Best Move: " + formatUciMove(result.bestMove)
         : "Best Move: --";
 
     status.textContent =
@@ -758,7 +995,33 @@ function displayMoves() {
         showPosition(currentIndex + 1);
     };
 
-    navigation.append(previous, next);
+    /* SHOW BEST MOVE BUTTON */
+
+    const showBestButton =
+        document.createElement("button");
+
+    showBestButton.textContent =
+        bestMoveVisible
+            ? "Hide Best Move"
+            : "Show Best Move";
+
+    showBestButton.disabled =
+        !moveResults[currentIndex] ||
+        !isValidUci(moveResults[currentIndex].bestMove);
+
+    showBestButton.title =
+        "Display Stockfish's recommended move on the board.";
+
+    showBestButton.onclick = () => {
+
+        toggleBestMove();
+    };
+
+    navigation.append(
+        previous,
+        next,
+        showBestButton
+    );
 
     moveList.appendChild(navigation);
 
@@ -893,7 +1156,7 @@ analyzeBtn.addEventListener(
         const pastedPgn =
             pgnPasteBox.value.trim();
 
-        // Pasted PGN takes priority over file upload.
+        // Pasted PGN takes priority over uploaded file.
 
         if (!pastedPgn && !file) {
 
@@ -941,6 +1204,8 @@ analyzeBtn.addEventListener(
             }
 
             moveResults = [];
+
+            bestMoveVisible = false;
 
             const scores = [];
 
@@ -1020,9 +1285,6 @@ analyzeBtn.addEventListener(
 
                 moveResults[i].isBook =
                     isBook;
-
-                // Book recognition stops when the
-                // game leaves the recognized opening line.
 
                 if (!isBook) {
 
