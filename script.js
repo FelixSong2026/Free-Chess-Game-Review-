@@ -7,6 +7,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
    PGN UPLOAD + PASTE
    PLAYER USERNAMES
    CHESS.COM-STYLE EVALUATION BAR
+   WINNING-SIDE EVALUATION NUMBER
    MATE DETECTION
    MOVE CLASSIFICATIONS
    SHOW BEST MOVE
@@ -71,9 +72,7 @@ function displayPlayers(headers = {}) {
             !name ||
             name === "?" ||
             name.toLowerCase() === "unknown"
-        ) {
-            return null;
-        }
+        ) return null;
 
         const container = document.createElement("div");
 
@@ -138,17 +137,8 @@ function displayPlayers(headers = {}) {
         return container;
     }
 
-    const white = createPlayer(
-        "WHITE",
-        whiteName,
-        "#f8fafc"
-    );
-
-    const black = createPlayer(
-        "BLACK",
-        blackName,
-        "#171717"
-    );
+    const white = createPlayer("WHITE", whiteName, "#f8fafc");
+    const black = createPlayer("BLACK", blackName, "#171717");
 
     if (white) playerInfo.appendChild(white);
     if (black) playerInfo.appendChild(black);
@@ -207,6 +197,7 @@ evaluationTrack.style.cssText = `
     background: #171717;
     border: 1px solid #64748b;
     border-radius: 4px;
+    overflow: hidden;
     box-shadow: 0 2px 8px rgba(0,0,0,0.35);
 `;
 
@@ -219,7 +210,6 @@ whiteFill.style.cssText = `
     width: 100%;
     height: 50%;
     background: #f8fafc;
-    border-radius: 0 0 3px 3px;
     transition: height 0.35s ease;
 `;
 
@@ -235,36 +225,40 @@ centerLine.style.cssText = `
     z-index: 2;
 `;
 
-// Mate label displayed directly on the bar.
+/* =========================================
+   WINNING-SIDE EVALUATION NUMBER
+========================================= */
 
-const mateLabel = document.createElement("span");
+const barValue = document.createElement("span");
 
-mateLabel.style.cssText = `
+barValue.style.cssText = `
     position: absolute;
-    top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%);
-    display: none;
+    bottom: 5px;
+    transform: translateX(-50%);
+    display: flex;
     align-items: center;
     justify-content: center;
-    padding: 3px 5px;
-    min-width: 34px;
+    padding: 2px 3px;
+    min-width: 27px;
     white-space: nowrap;
-    background: rgba(15, 23, 42, 0.94);
-    color: #ffffff;
-    border: 1px solid #94a3b8;
-    border-radius: 4px;
+    background: rgba(255,255,255,0.88);
+    color: #171717;
+    border-radius: 3px;
     font-family: Arial, sans-serif;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 900;
+    line-height: 1.2;
     z-index: 5;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+    pointer-events: none;
 `;
+
+// Build the evaluation bar.
 
 evaluationTrack.append(
     whiteFill,
     centerLine,
-    mateLabel
+    barValue
 );
 
 const whiteLabel = document.createElement("span");
@@ -291,7 +285,10 @@ Object.assign(board.style, {
     aspectRatio: "1 / 1"
 });
 
-boardRow.append(evaluationColumn, board);
+boardRow.append(
+    evaluationColumn,
+    board
+);
 
 /* =========================================
    EXPECTED POINTS
@@ -310,24 +307,8 @@ function expectedPoints(score) {
 }
 
 /* =========================================
-   MATE SCORE HELPERS
+   FORMAT EVALUATION
 ========================================= */
-
-// Stockfish reports mate distance relative to
-// the side whose turn it is.
-//
-// Convert the result to White's perspective.
-
-function whiteMate(mate, fen) {
-
-    if (mate === null || mate === undefined) {
-        return null;
-    }
-
-    return fen.split(" ")[1] === "w"
-        ? mate
-        : -mate;
-}
 
 function formatEvaluation(score, mate = null) {
 
@@ -337,8 +318,12 @@ function formatEvaluation(score, mate = null) {
             "M" + Math.abs(mate);
     }
 
-    return (score > 0 ? "+" : "") +
-        score.toFixed(2);
+    if (Math.abs(score) < 0.05) {
+        return "0.0";
+    }
+
+    return (score < 0 ? "-" : "") +
+        Math.abs(score).toFixed(1);
 }
 
 /* =========================================
@@ -347,52 +332,91 @@ function formatEvaluation(score, mate = null) {
 
 function updateEvaluationBar(score = 0, mate = null) {
 
-    // A forced mate overrides the normal
-    // centipawn evaluation display.
+    const isMate =
+        mate !== null &&
+        mate !== undefined;
 
-    if (mate !== null && mate !== undefined) {
+    // Determine which side is winning.
 
-        const whiteWinning =
-            mate > 0 ||
-            (mate === 0 && score >= 0);
+    const whiteWinning = isMate
+        ? mate >= 0
+        : score >= 0;
 
-        // Fill the bar for the winning side.
+    // Update the white section.
+
+    if (isMate) {
 
         whiteFill.style.height =
             whiteWinning ? "100%" : "0%";
 
-        // Display M3, -M5, etc.
+    } else {
 
-        mateLabel.textContent =
-            (mate < 0 ? "-" : "") +
-            "M" + Math.abs(mate);
+        const percentage =
+            expectedPoints(score) * 100;
 
-        mateLabel.style.display = "flex";
-
-        evaluationTrack.title =
-            "Forced mate: " +
-            mateLabel.textContent +
-            " — " +
-            (whiteWinning ? "White" : "Black") +
-            " wins.";
-
-        return;
+        whiteFill.style.height =
+            percentage + "%";
     }
 
-    // Normal evaluation.
+    // Format the number.
 
-    mateLabel.style.display = "none";
+    const displayValue =
+        formatEvaluation(score, mate);
 
-    const percentage =
-        expectedPoints(score) * 100;
+    barValue.textContent = displayValue;
 
-    whiteFill.style.height =
-        percentage + "%";
+    // Put the number inside the winning side.
+
+    if (isMate || Math.abs(score) >= 0.05) {
+
+        if (whiteWinning) {
+
+            // White advantage: number at bottom.
+
+            barValue.style.bottom = "5px";
+            barValue.style.top = "auto";
+
+            barValue.style.background =
+                "rgba(255,255,255,0.88)";
+
+            barValue.style.color = "#171717";
+
+        } else {
+
+            // Black advantage: number at top.
+
+            barValue.style.top = "5px";
+            barValue.style.bottom = "auto";
+
+            barValue.style.background =
+                "rgba(23,23,23,0.90)";
+
+            barValue.style.color = "#ffffff";
+        }
+
+        barValue.style.transform =
+            "translateX(-50%)";
+
+    } else {
+
+        // Equal position: number in the center.
+
+        barValue.style.top = "50%";
+        barValue.style.bottom = "auto";
+
+        barValue.style.transform =
+            "translate(-50%, -50%)";
+
+        barValue.style.background =
+            "#64748b";
+
+        barValue.style.color = "#ffffff";
+    }
 
     evaluationTrack.title =
-        "Evaluation: " + formatEvaluation(score) +
-        " | White expected points: " +
-        percentage.toFixed(1) + "%";
+        isMate
+            ? `Forced mate: ${displayValue}`
+            : `Evaluation: ${displayValue}`;
 }
 
 /* =========================================
@@ -593,8 +617,6 @@ function startEngine() {
 
                 if (cp) {
 
-                    // Centipawn score.
-
                     activeRequest.score =
                         Number(cp[1]) / 100;
 
@@ -603,13 +625,8 @@ function startEngine() {
 
                 if (mate) {
 
-                    // Preserve exact mate distance.
-
                     activeRequest.mate =
                         Number(mate[1]);
-
-                    // Use a large score for existing
-                    // expected-points calculations.
 
                     activeRequest.score =
                         Number(mate[1]) >= 0
@@ -686,7 +703,6 @@ function evaluatePosition(fen) {
         }
 
         activeRequest = {
-
             resolve,
             reject,
             score: 0,
@@ -707,6 +723,17 @@ function whiteScore(score, fen) {
     return fen.split(" ")[1] === "w"
         ? score
         : -score;
+}
+
+function whiteMate(mate, fen) {
+
+    if (mate === null || mate === undefined) {
+        return null;
+    }
+
+    return fen.split(" ")[1] === "w"
+        ? mate
+        : -mate;
 }
 
 /* =========================================
@@ -989,8 +1016,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 square.appendChild(img);
             }
 
-            // Classification badge beside the moved piece.
-
             if (
                 lastMove &&
                 lastClassification &&
@@ -1126,7 +1151,7 @@ function showPosition(index) {
         ? "Best Move: " + formatUciMove(result.bestMove)
         : "Best Move: --";
 
-    // Update the left evaluation bar, including mate.
+    // Update the number on the winning side.
 
     updateEvaluationBar(
         result ? result.score : 0,
@@ -1312,8 +1337,6 @@ analyzeBtn.addEventListener("click", async function() {
 
     try {
 
-        /* STEP 1: LOAD PGN */
-
         status.textContent = "Loading PGN...";
 
         const pgn = pastedPgn || await file.text();
@@ -1327,7 +1350,6 @@ analyzeBtn.addEventListener("click", async function() {
         buildGamePositions(chess);
 
         if (positions.length === 0) {
-
             throw new Error("No moves found in this PGN.");
         }
 
@@ -1336,7 +1358,7 @@ analyzeBtn.addEventListener("click", async function() {
 
         const scores = [];
 
-        /* STEP 2: ANALYZE EVERY POSITION */
+        /* ANALYZE EVERY POSITION */
 
         for (let i = 0; i < fens.length; i++) {
 
@@ -1364,12 +1386,12 @@ analyzeBtn.addEventListener("click", async function() {
                     : positions[i - 1].san,
 
                 score: score,
-
                 mate: mate,
 
                 bestMove: result.bestMove,
 
-                classification: i === 0 ? "START" : "Pending",
+                classification:
+                    i === 0 ? "START" : "Pending",
 
                 isBook: false,
                 isBest: false,
@@ -1378,7 +1400,7 @@ analyzeBtn.addEventListener("click", async function() {
             });
         }
 
-        /* STEP 3: CHECK OPENING DATABASE */
+        /* CHECK OPENING DATABASE */
 
         let stillInBook = true;
 
@@ -1408,7 +1430,7 @@ analyzeBtn.addEventListener("click", async function() {
             }
         }
 
-        /* STEP 4: CLASSIFY EVERY MOVE */
+        /* CLASSIFY EVERY MOVE */
 
         for (let i = 1; i < moveResults.length; i++) {
 
@@ -1450,8 +1472,6 @@ analyzeBtn.addEventListener("click", async function() {
             moveResults[i].loss = loss;
             moveResults[i].improvement = improvement;
 
-            /* BRILLIANT MOVE */
-
             const brilliant =
                 !moveResults[i].isBook &&
                 loss <= 0.02 &&
@@ -1461,8 +1481,6 @@ analyzeBtn.addEventListener("click", async function() {
                     fens[i - 1],
                     playedMove
                 );
-
-            /* GREAT MOVE */
 
             const legalMoves =
                 new Chess(fens[i - 1]).moves();
@@ -1483,8 +1501,6 @@ analyzeBtn.addEventListener("click", async function() {
                     )
                 );
 
-            /* MISSED WIN */
-
             const previousMove =
                 i >= 2 ? moveResults[i - 1] : null;
 
@@ -1502,8 +1518,6 @@ analyzeBtn.addEventListener("click", async function() {
                 expectedAfter < 0.80 &&
                 loss >= 0.02;
 
-            /* FINAL CLASSIFICATION */
-
             moveResults[i].classification =
                 classifyMove({
 
@@ -1516,12 +1530,12 @@ analyzeBtn.addEventListener("click", async function() {
                 });
         }
 
-        /* STEP 5: DISPLAY RESULTS */
+        /* DISPLAY RESULTS */
 
         showPosition(0);
 
         status.textContent =
-            "Analysis complete! Mate detection and evaluation bar ready.";
+            "Analysis complete! Evaluation bar ready.";
 
     } catch (error) {
 
