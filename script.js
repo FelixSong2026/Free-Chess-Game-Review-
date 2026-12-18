@@ -1,4 +1,3 @@
-
 import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 
 /* =========================================
@@ -277,8 +276,6 @@ function createPlayerHeader(side) {
         min-height: 13px;
     `;
 
-    // Accuracy score for each player.
-
     const accuracy = document.createElement("div");
 
     accuracy.textContent = "Accuracy: --";
@@ -290,8 +287,6 @@ function createPlayerHeader(side) {
         font-family: Arial, sans-serif;
         min-height: 13px;
     `;
-
-    // Clock.
 
     const clock = document.createElement("div");
 
@@ -366,12 +361,6 @@ function displayPlayers(headers = {}) {
 
 // This is a CAPS2-inspired approximation.
 // It is NOT Chess.com's proprietary formula.
-//
-// Inputs are expected-points losses for each
-// player's moves throughout the game.
-//
-// Perfect play = 100.
-// Larger average losses produce lower scores.
 
 function calculateAccuracy(losses) {
     if (!losses.length) return null;
@@ -540,9 +529,6 @@ Object.assign(board.style, {
 /* =========================================
    6. FIXED BOARD LAYOUT
 ========================================= */
-
-// Insert the new row before moving the board.
-// This avoids a DOM NotFoundError.
 
 boardContainer.insertBefore(
     blackPlayer.element,
@@ -1574,8 +1560,33 @@ analyzeBtn.addEventListener("click", async function() {
 
         const pgn = pastedPgn || await file.text();
 
+        // Normalize Chess.com PGN comments before parsing.
+        // Keep [%clk ...] tags because the clock display uses them.
+        // Remove engine evaluations and prose comments that can confuse
+        // parsers when Chess.com places several comments after one move.
+        function cleanChessComPgn(rawPgn) {
+            return String(rawPgn)
+                .replace(/\r\n?/g, "\n")
+                .replace(/\{([^}]*)\}/g, (fullComment, contents) => {
+                    const clock = contents.match(
+                        /\[%clk\s+(\d+(?::\d+){0,2}(?:\.\d+)?)\s*\]/i
+                    );
+
+                    return clock ? `{[%clk ${clock[1]}]}` : " ";
+                })
+                // Remove semicolon-to-end-of-line comments.
+                .replace(/;[^\n]*/g, " ")
+                // Remove standalone Chess.com evaluation tags, if any.
+                .replace(/\[%eval\s+[^\]]*\]/gi, " ")
+                .replace(/[ \t]+\n/g, "\n")
+                .replace(/\n{3,}/g, "\n\n")
+                .trim();
+        }
+
+        const cleanedPgn = cleanChessComPgn(pgn);
+
         const chess = new Chess();
-        chess.loadPgn(pgn);
+        chess.loadPgn(cleanedPgn);
 
         displayPlayers(chess.header());
         buildGamePositions(chess);
@@ -1690,9 +1701,6 @@ analyzeBtn.addEventListener("click", async function() {
 
             moveResults[i].isBest = isBest;
 
-            // Evaluation from the perspective
-            // of the player who made this move.
-
             const moverSign =
                 playedMove.color === "w" ? 1 : -1;
 
@@ -1701,9 +1709,6 @@ analyzeBtn.addEventListener("click", async function() {
 
             const sideScoreAfter =
                 scores[i] * moverSign;
-
-            // Expected points before and after
-            // the player's actual move.
 
             const expectedBefore =
                 expectedPoints(sideScoreBefore);
@@ -1734,8 +1739,6 @@ analyzeBtn.addEventListener("click", async function() {
 
             moveResults[i].accuracyLoss =
                 accuracyLoss;
-
-            // Save each player's own move losses.
 
             if (playedMove.color === "w") {
                 whiteLosses.push(accuracyLoss);
