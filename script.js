@@ -4,7 +4,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 /* =========================================
    FREE CHESS REVIEW
    Stockfish 19 + Lichess Opening Explorer
-   Chess.com-style Move Classifications
+   Expected-Points Classification System
 ========================================= */
 
 const pgnFile = document.getElementById("pgnFile");
@@ -99,14 +99,44 @@ const classifications = {
 };
 
 /* =========================================
+   EXPECTED POINTS CONVERSION
+========================================= */
+
+// Converts Stockfish pawn evaluations into an
+// approximate expected-points value between 0 and 1.
+//
+// Positive evaluation = better for White.
+// Negative evaluation = better for Black.
+//
+// This is an approximation, not Chess.com's
+// proprietary expected-points formula.
+
+function expectedPoints(score) {
+
+    const boundedScore = Math.max(
+        -10,
+        Math.min(10, score)
+    );
+
+    return 1 / (
+        1 + Math.exp(-1.1 * boundedScore)
+    );
+}
+
+/* =========================================
    START STOCKFISH
 ========================================= */
 
 function startEngine() {
+
     try {
-        engine = new Worker("./stockfish-19-lite-single.js");
+
+        engine = new Worker(
+            "./stockfish-19-lite-single.js"
+        );
 
         engine.onmessage = function(event) {
+
             const message = String(event.data);
 
             if (message === "uciok") {
@@ -115,10 +145,14 @@ function startEngine() {
 
             if (message === "readyok") {
                 engineReady = true;
-                status.textContent = "Stockfish 19 is ready!";
+                status.textContent =
+                    "Stockfish 19 is ready!";
             }
 
-            if (activeRequest && message.startsWith("info ")) {
+            if (
+                activeRequest &&
+                message.startsWith("info ")
+            ) {
 
                 const cp = message.match(
                     /score cp (-?\d+)/
@@ -135,7 +169,9 @@ function startEngine() {
 
                 if (mate) {
                     activeRequest.score =
-                        Number(mate[1]) > 0 ? 100 : -100;
+                        Number(mate[1]) > 0
+                            ? 100
+                            : -100;
                 }
             }
 
@@ -143,6 +179,7 @@ function startEngine() {
                 activeRequest &&
                 message.startsWith("bestmove ")
             ) {
+
                 const request = activeRequest;
                 activeRequest = null;
 
@@ -154,7 +191,9 @@ function startEngine() {
         };
 
         engine.onerror = function(error) {
+
             engineReady = false;
+
             status.textContent =
                 "Stockfish failed to load.";
 
@@ -164,6 +203,7 @@ function startEngine() {
         engine.postMessage("uci");
 
     } catch (error) {
+
         status.textContent =
             "Could not start Stockfish.";
 
@@ -180,12 +220,16 @@ function evaluatePosition(fen) {
     return new Promise((resolve, reject) => {
 
         if (!engine || !engineReady) {
-            reject(new Error("Stockfish is not ready."));
+            reject(
+                new Error("Stockfish is not ready.")
+            );
             return;
         }
 
         if (activeRequest) {
-            reject(new Error("Stockfish is busy."));
+            reject(
+                new Error("Stockfish is busy.")
+            );
             return;
         }
 
@@ -200,7 +244,9 @@ function evaluatePosition(fen) {
     });
 }
 
-/* Convert engine evaluation to White's perspective. */
+/* =========================================
+   WHITE PERSPECTIVE
+========================================= */
 
 function whiteScore(score, fen) {
 
@@ -230,7 +276,9 @@ async function checkBookMove(fen, playedUci) {
         const response = await fetch(url);
 
         if (!response.ok) {
-            throw new Error("Opening database unavailable.");
+            throw new Error(
+                "Opening database unavailable."
+            );
         }
 
         const data = await response.json();
@@ -245,13 +293,155 @@ async function checkBookMove(fen, playedUci) {
 
     } catch (error) {
 
-        console.warn("Opening database error:", error);
+        console.warn(
+            "Opening database error:",
+            error
+        );
+
         return false;
     }
 }
 
 /* =========================================
-   CHESSBOARD
+   BRILLIANT MOVE DETECTION
+========================================= */
+
+// Checks whether a valuable piece is offered
+// for capture on its destination square.
+
+function isPotentialSacrifice(fen, playedMove) {
+
+    if (
+        !["n", "b", "r", "q"].includes(
+            playedMove.piece
+        )
+    ) {
+        return false;
+    }
+
+    try {
+
+        const after = new Chess(fen);
+
+        after.move({
+            from: playedMove.from,
+            to: playedMove.to,
+            promotion: playedMove.promotion
+        });
+
+        const opponentMoves = after.moves({
+            verbose: true
+        });
+
+        return opponentMoves.some(move =>
+            move.to === playedMove.to &&
+            Boolean(move.captured)
+        );
+
+    } catch (error) {
+
+        return false;
+    }
+}
+
+/* =========================================
+   MOVE CLASSIFICATIONS
+========================================= */
+
+function classifyMove({
+    loss,
+    isBook,
+    isBest,
+    brilliant,
+    great,
+    missedWin
+}) {
+
+    // Recognized opening move.
+    if (isBook) {
+        return "BOOK";
+    }
+
+    // Sound sacrifice that is best or near-best.
+    if (brilliant) {
+        return "BRILLIANT";
+    }
+
+    // Missed winning opportunity.
+    if (missedWin) {
+        return "MISS";
+    }
+
+    // Engine's exact top choice.
+    if (isBest) {
+        return "BEST";
+    }
+
+    // Critical game-changing move.
+    if (great) {
+        return "GREAT";
+    }
+
+    /* EXPECTED-POINTS THRESHOLDS */
+
+    if (loss <= 0.02) {
+        return "EXCELLENT";
+    }
+
+    if (loss <= 0.05) {
+        return "GOOD";
+    }
+
+    if (loss <= 0.10) {
+        return "INACCURACY";
+    }
+
+    if (loss <= 0.20) {
+        return "MISTAKE";
+    }
+
+    return "BLUNDER";
+}
+
+/* =========================================
+   SHOW A POSITION
+========================================= */
+
+function showPosition(index) {
+
+    if (
+        index < 0 ||
+        index >= fens.length
+    ) {
+        return;
+    }
+
+    currentIndex = index;
+
+    const chess = new Chess(fens[index]);
+
+    drawBoard(chess, index);
+
+    const result = moveResults[index];
+
+    evaluation.textContent = result
+        ? "Evaluation: " + result.score.toFixed(2)
+        : "Evaluation: --";
+
+    bestMove.textContent = result
+        ? "Best Move: " + result.bestMove
+        : "Best Move: --";
+
+    status.textContent =
+        index === 0
+            ? "Starting position"
+            : "Position after " + index + " moves";
+
+    displayMoves();
+}
+
+/* =========================================
+   DRAW CHESSBOARD
 ========================================= */
 
 function drawBoard(chess, moveIndex = currentIndex) {
@@ -260,7 +450,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
 
     const position = chess.board();
 
-    // Get the move that led to the currently displayed position.
     const lastMove = moveIndex > 0
         ? positions[moveIndex - 1]
         : null;
@@ -281,7 +470,11 @@ function drawBoard(chess, moveIndex = currentIndex) {
 
             square.className =
                 "square " +
-                ((row + col) % 2 === 0 ? "light" : "dark");
+                (
+                    (row + col) % 2 === 0
+                        ? "light"
+                        : "dark"
+                );
 
             const piece = position[row][col];
 
@@ -316,18 +509,20 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 square.appendChild(img);
             }
 
-            // Show the classification badge beside the moved piece.
+            // CLASSIFICATION BADGE BESIDE THE PIECE
+
             if (
                 lastMove &&
-                lastResult &&
                 lastClassification &&
                 lastClassification.symbol &&
                 squareName === lastMove.to
             ) {
 
-                const badge = document.createElement("span");
+                const badge =
+                    document.createElement("span");
 
-                badge.className = "move-evaluation-badge";
+                badge.className =
+                    "move-evaluation-badge";
 
                 badge.textContent =
                     lastClassification.symbol;
@@ -341,26 +536,42 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 );
 
                 Object.assign(badge.style, {
+
                     position: "absolute",
                     top: "2px",
                     right: "2px",
+
                     width: "23px",
                     height: "23px",
                     minWidth: "23px",
+
                     borderRadius: "50%",
+
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    background: lastClassification.color,
+
+                    background:
+                        lastClassification.color,
+
                     color: "#ffffff",
-                    border: "2px solid rgba(255,255,255,0.95)",
-                    boxShadow: "0 1px 4px rgba(0,0,0,0.55)",
+
+                    border:
+                        "2px solid rgba(255,255,255,0.95)",
+
+                    boxShadow:
+                        "0 1px 4px rgba(0,0,0,0.55)",
+
                     fontFamily: "Arial, sans-serif",
-                    fontSize: lastClassification.symbol.length > 1
-                        ? "10px"
-                        : "13px",
+
+                    fontSize:
+                        lastClassification.symbol.length > 1
+                            ? "10px"
+                            : "13px",
+
                     fontWeight: "900",
                     lineHeight: "1",
+
                     zIndex: "5",
                     pointerEvents: "none",
                     boxSizing: "border-box"
@@ -369,11 +580,16 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 square.appendChild(badge);
             }
 
+            // Coordinates.
+
             if (col === 0) {
 
-                const rank = document.createElement("span");
+                const rank =
+                    document.createElement("span");
 
-                rank.className = "square-coordinate";
+                rank.className =
+                    "square-coordinate";
+
                 rank.textContent = 8 - row;
 
                 square.appendChild(rank);
@@ -381,9 +597,12 @@ function drawBoard(chess, moveIndex = currentIndex) {
 
             if (row === 7) {
 
-                const file = document.createElement("span");
+                const file =
+                    document.createElement("span");
 
-                file.className = "square-coordinate";
+                file.className =
+                    "square-coordinate";
+
                 file.textContent = "abcdefgh"[col];
 
                 square.appendChild(file);
@@ -395,122 +614,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
 }
 
 /* =========================================
-   BRILLIANT MOVE DETECTION
-========================================= */
-
-function isBrilliantMove(fen, playedMove, loss) {
-
-    if (loss > 0.15) return false;
-
-    // A potential sacrifice must be a piece sacrifice.
-    if (!["n", "b", "r", "q"].includes(playedMove.piece)) {
-        return false;
-    }
-
-    try {
-
-        const after = new Chess(fen);
-
-        after.move({
-            from: playedMove.from,
-            to: playedMove.to,
-            promotion: playedMove.promotion
-        });
-
-        // Check whether the opponent can capture
-        // the moved piece on its destination square.
-
-        const opponentMoves = after.moves({
-            verbose: true
-        });
-
-        return opponentMoves.some(move =>
-            move.to === playedMove.to &&
-            move.captured
-        );
-
-    } catch (error) {
-        return false;
-    }
-}
-
-/* =========================================
-   MOVE CLASSIFICATIONS
-========================================= */
-
-function classifyMove(
-    loss,
-    improvement,
-    isBook,
-    isBest,
-    brilliant,
-    missedWin
-) {
-
-    // Opening database takes priority.
-    if (isBook) return "BOOK";
-
-    // Actual engine's top move.
-    if (isBest) return "BEST";
-
-    // Sound potential sacrifice.
-    if (brilliant) return "BRILLIANT";
-
-    // Approximation of a missed winning opportunity.
-    if (missedWin) return "MISS";
-
-    // Strong improvement in the position.
-    if (improvement >= 0.30 && loss <= 0.15) {
-        return "GREAT";
-    }
-
-    if (loss <= 0.15) return "EXCELLENT";
-
-    if (loss <= 0.30) return "GOOD";
-
-    if (loss <= 0.60) return "INACCURACY";
-
-    if (loss <= 1.50) return "MISTAKE";
-
-    return "BLUNDER";
-}
-
-/* =========================================
-   SHOW A POSITION
-========================================= */
-
-function showPosition(index) {
-
-    if (index < 0 || index >= fens.length) {
-        return;
-    }
-
-    currentIndex = index;
-
-    const chess = new Chess(fens[index]);
-
-    drawBoard(chess, index);
-
-    const result = moveResults[index];
-
-    evaluation.textContent = result
-        ? "Evaluation: " + result.score.toFixed(2)
-        : "Evaluation: --";
-
-    bestMove.textContent = result
-        ? "Best Move: " + result.bestMove
-        : "Best Move: --";
-
-    status.textContent =
-        index === 0
-            ? "Starting position"
-            : "Position after " + index + " moves";
-
-    displayMoves();
-}
-
-/* =========================================
-   DISPLAY CHESS.COM-STYLE MOVE SYMBOLS
+   DISPLAY MOVE LIST
 ========================================= */
 
 function displayMoves() {
@@ -518,6 +622,7 @@ function displayMoves() {
     moveList.innerHTML = "";
 
     if (moveResults.length === 0) {
+
         moveList.textContent =
             "Move list will appear here.";
 
@@ -526,21 +631,26 @@ function displayMoves() {
 
     // Navigation buttons.
 
-    const navigation = document.createElement("div");
+    const navigation =
+        document.createElement("div");
 
-    navigation.className = "move-navigation";
+    navigation.className =
+        "move-navigation";
 
-    const previous = document.createElement("button");
+    const previous =
+        document.createElement("button");
 
     previous.textContent = "← Previous";
 
-    previous.disabled = currentIndex === 0;
+    previous.disabled =
+        currentIndex === 0;
 
     previous.onclick = () => {
         showPosition(currentIndex - 1);
     };
 
-    const next = document.createElement("button");
+    const next =
+        document.createElement("button");
 
     next.textContent = "Next →";
 
@@ -555,23 +665,28 @@ function displayMoves() {
 
     moveList.appendChild(navigation);
 
-    // Move list.
+    // Move classifications.
 
-    const list = document.createElement("div");
+    const list =
+        document.createElement("div");
 
-    list.className = "move-classifications";
+    list.className =
+        "move-classifications";
 
     moveResults.forEach((result, index) => {
 
         if (index === 0) return;
 
-        const item = document.createElement("button");
+        const item =
+            document.createElement("button");
 
         item.className = "move-item";
 
-        const moveNumber = Math.ceil(index / 2);
+        const moveNumber =
+            Math.ceil(index / 2);
 
-        const side = index % 2 === 1 ? "." : "...";
+        const side =
+            index % 2 === 1 ? "." : "...";
 
         if (index === currentIndex) {
             item.classList.add("active-move");
@@ -579,34 +694,42 @@ function displayMoves() {
 
         // Move number.
 
-        const number = document.createElement("span");
+        const number =
+            document.createElement("span");
 
         number.className = "move-number";
 
         number.textContent =
             `${moveNumber}${side}`;
 
-        // SAN notation.
+        // Chess notation.
 
-        const notation = document.createElement("span");
+        const notation =
+            document.createElement("span");
 
-        notation.className = "move-notation";
+        notation.className =
+            "move-notation";
+
         notation.textContent = result.san;
 
-        // Classification symbol.
+        // Classification.
 
         const classification =
             classifications[result.classification];
 
-        const symbol = document.createElement("span");
+        const symbol =
+            document.createElement("span");
 
         symbol.className = "move-symbol";
 
-        symbol.textContent = classification.symbol;
+        symbol.textContent =
+            classification.symbol;
 
-        symbol.style.color = classification.color;
+        symbol.style.color =
+            classification.color;
 
-        symbol.title = classification.label;
+        symbol.title =
+            classification.label;
 
         item.append(number, notation);
 
@@ -616,9 +739,7 @@ function displayMoves() {
 
         item.title =
             `${result.san} — ${classification.label}` +
-            (result.loss !== undefined
-                ? ` (Loss: ${result.loss.toFixed(2)})`
-                : "");
+            ` (Expected-point loss: ${result.loss.toFixed(3)})`;
 
         item.onclick = () => {
             showPosition(index);
@@ -662,200 +783,301 @@ function buildGamePositions(chess) {
    ANALYZE GAME
 ========================================= */
 
-analyzeBtn.addEventListener("click", async function() {
+analyzeBtn.addEventListener(
+    "click",
+    async function() {
 
-    const file = pgnFile.files[0];
+        const file = pgnFile.files[0];
 
-    if (!file) {
-        status.textContent =
-            "Please upload a PGN file.";
-
-        return;
-    }
-
-    if (!engineReady) {
-        status.textContent =
-            "Please wait for Stockfish 19.";
-
-        return;
-    }
-
-    if (analysisRunning) return;
-
-    analysisRunning = true;
-    analyzeBtn.disabled = true;
-
-    try {
-
-        status.textContent = "Loading PGN...";
-
-        const pgn = await file.text();
-
-        const chess = new Chess();
-
-        chess.loadPgn(pgn);
-
-        buildGamePositions(chess);
-
-        if (positions.length === 0) {
-            throw new Error("No moves found in this PGN.");
-        }
-
-        moveResults = [];
-
-        const scores = [];
-
-        /* STEP 1: ANALYZE EVERY POSITION */
-
-        for (let i = 0; i < fens.length; i++) {
+        if (!file) {
 
             status.textContent =
-                `Stockfish analyzing ${i + 1} of ${fens.length}...`;
+                "Please upload a PGN file.";
 
-            const result =
-                await evaluatePosition(fens[i]);
-
-            scores.push(
-                whiteScore(result.score, fens[i])
-            );
-
-            moveResults.push({
-
-                san: i === 0
-                    ? "Start"
-                    : positions[i - 1].san,
-
-                score: scores[i],
-
-                bestMove: result.bestMove,
-
-                classification:
-                    i === 0 ? "START" : "Pending",
-
-                isBook: false,
-                isBest: false,
-                loss: 0
-            });
+            return;
         }
 
-        /* STEP 2: CHECK OPENING DATABASE */
-
-        let stillInBook = true;
-
-        for (let i = 1; i < moveResults.length; i++) {
-
-            if (!stillInBook) break;
+        if (!engineReady) {
 
             status.textContent =
-                `Checking opening database: move ${i}...`;
+                "Please wait for Stockfish 19.";
 
-            const playedMove = positions[i - 1];
+            return;
+        }
 
-            const playedUci =
-                playedMove.from +
-                playedMove.to +
-                (playedMove.promotion || "");
+        if (analysisRunning) return;
 
-            const isBook = await checkBookMove(
-                fens[i - 1],
-                playedUci
-            );
+        analysisRunning = true;
+        analyzeBtn.disabled = true;
 
-            moveResults[i].isBook = isBook;
+        try {
 
-            if (!isBook) {
-                stillInBook = false;
+            status.textContent =
+                "Loading PGN...";
+
+            const pgn = await file.text();
+
+            const chess = new Chess();
+
+            chess.loadPgn(pgn);
+
+            buildGamePositions(chess);
+
+            if (positions.length === 0) {
+
+                throw new Error(
+                    "No moves found in this PGN."
+                );
             }
-        }
 
-        /* STEP 3: CLASSIFY EVERY MOVE */
+            moveResults = [];
 
-        for (let i = 1; i < moveResults.length; i++) {
+            const scores = [];
 
-            const playedMove = positions[i - 1];
+            const expectedScores = [];
 
-            const playedUci =
-                playedMove.from +
-                playedMove.to +
-                (playedMove.promotion || "");
+            /* STEP 1: ANALYZE EVERY POSITION */
 
-            const engineBestMove =
-                moveResults[i - 1].bestMove;
+            for (
+                let i = 0;
+                i < fens.length;
+                i++
+            ) {
 
-            const isBest =
-                engineBestMove === playedUci;
+                status.textContent =
+                    `Stockfish analyzing ${i + 1} of ${fens.length}...`;
 
-            moveResults[i].isBest = isBest;
+                const result =
+                    await evaluatePosition(fens[i]);
 
-            // All evaluations are from White's perspective.
+                const score =
+                    whiteScore(
+                        result.score,
+                        fens[i]
+                    );
 
-            const whiteMoved = i % 2 === 1;
+                scores.push(score);
 
-            const improvement = whiteMoved
-                ? scores[i] - scores[i - 1]
-                : scores[i - 1] - scores[i];
-
-            const loss = Math.max(0, -improvement);
-
-            moveResults[i].loss = loss;
-
-            // Approximate a missed win: the moving side was clearly
-            // winning before the move but loses most of that advantage.
-
-            const sideScoreBefore = whiteMoved
-                ? scores[i - 1]
-                : -scores[i - 1];
-
-            const sideScoreAfter = whiteMoved
-                ? scores[i]
-                : -scores[i];
-
-            const missedWin =
-                sideScoreBefore >= 2.0 &&
-                sideScoreAfter < 1.0 &&
-                loss >= 0.8;
-
-            // Detect a potential sound sacrifice.
-
-            const brilliant = !isBest &&
-                !moveResults[i].isBook &&
-                isBrilliantMove(
-                    fens[i - 1],
-                    playedMove,
-                    loss
+                expectedScores.push(
+                    expectedPoints(score)
                 );
 
-            moveResults[i].classification =
-                classifyMove(
-                    loss,
-                    improvement,
-                    moveResults[i].isBook,
-                    isBest,
-                    brilliant,
-                    missedWin
+                moveResults.push({
+
+                    san: i === 0
+                        ? "Start"
+                        : positions[i - 1].san,
+
+                    score: score,
+
+                    bestMove: result.bestMove,
+
+                    classification:
+                        i === 0 ? "START" : "Pending",
+
+                    isBook: false,
+                    isBest: false,
+
+                    loss: 0,
+                    improvement: 0
+                });
+            }
+
+            /* STEP 2: CHECK OPENING DATABASE */
+
+            let stillInBook = true;
+
+            for (
+                let i = 1;
+                i < moveResults.length;
+                i++
+            ) {
+
+                if (!stillInBook) break;
+
+                status.textContent =
+                    `Checking opening database: move ${i}...`;
+
+                const playedMove =
+                    positions[i - 1];
+
+                const playedUci =
+                    playedMove.from +
+                    playedMove.to +
+                    (playedMove.promotion || "");
+
+                const isBook =
+                    await checkBookMove(
+                        fens[i - 1],
+                        playedUci
+                    );
+
+                moveResults[i].isBook =
+                    isBook;
+
+                if (!isBook) {
+                    stillInBook = false;
+                }
+            }
+
+            /* STEP 3: CLASSIFY EVERY MOVE */
+
+            for (
+                let i = 1;
+                i < moveResults.length;
+                i++
+            ) {
+
+                const playedMove =
+                    positions[i - 1];
+
+                const playedUci =
+                    playedMove.from +
+                    playedMove.to +
+                    (playedMove.promotion || "");
+
+                const engineBestMove =
+                    moveResults[i - 1].bestMove;
+
+                const isBest =
+                    engineBestMove === playedUci;
+
+                moveResults[i].isBest =
+                    isBest;
+
+                // Convert evaluation to the moving
+                // player's perspective.
+
+                const moverSign =
+                    playedMove.color === "w"
+                        ? 1
+                        : -1;
+
+                const sideScoreBefore =
+                    scores[i - 1] * moverSign;
+
+                const sideScoreAfter =
+                    scores[i] * moverSign;
+
+                const expectedBefore =
+                    expectedPoints(sideScoreBefore);
+
+                const expectedAfter =
+                    expectedPoints(sideScoreAfter);
+
+                // Expected-points loss.
+
+                const loss = Math.min(
+                    1,
+                    Math.max(
+                        0,
+                        expectedBefore - expectedAfter
+                    )
                 );
+
+                const improvement =
+                    sideScoreAfter - sideScoreBefore;
+
+                moveResults[i].loss = loss;
+
+                moveResults[i].improvement =
+                    improvement;
+
+                /* BRILLIANT MOVE */
+
+                const brilliant =
+                    !moveResults[i].isBook &&
+                    loss <= 0.02 &&
+                    sideScoreBefore < 2.0 &&
+                    sideScoreAfter >= -0.5 &&
+                    isPotentialSacrifice(
+                        fens[i - 1],
+                        playedMove
+                    );
+
+                /* GREAT MOVE */
+
+                const legalMoves =
+                    new Chess(fens[i - 1]).moves();
+
+                const onlyLegalMove =
+                    legalMoves.length === 1;
+
+                const great =
+                    !isBest &&
+                    !moveResults[i].isBook &&
+                    loss <= 0.05 &&
+                    (
+                        onlyLegalMove ||
+                        (
+                            improvement >= 0.30 &&
+                            sideScoreBefore <= 0.5 &&
+                            sideScoreAfter >= 0.5
+                        )
+                    );
+
+                /* MISSED WIN */
+
+                const previousMove =
+                    i >= 2
+                        ? moveResults[i - 1]
+                        : null;
+
+                const opponentMadeError =
+                    previousMove &&
+                    (
+                        previousMove.classification === "MISTAKE" ||
+                        previousMove.classification === "BLUNDER"
+                    );
+
+                const missedWin =
+                    !isBest &&
+                    opponentMadeError &&
+                    expectedBefore >= 0.80 &&
+                    expectedAfter < 0.80 &&
+                    loss >= 0.02;
+
+                /* FINAL CLASSIFICATION */
+
+                moveResults[i].classification =
+                    classifyMove({
+
+                        loss: loss,
+
+                        isBook:
+                            moveResults[i].isBook,
+
+                        isBest: isBest,
+
+                        brilliant: brilliant,
+
+                        great: great,
+
+                        missedWin: missedWin
+                    });
+            }
+
+            /* STEP 4: DISPLAY RESULTS */
+
+            showPosition(0);
+
+            status.textContent =
+                "Analysis complete! Stockfish 19 + Expected Points + Opening Book.";
+
+        } catch (error) {
+
+            console.error(error);
+
+            status.textContent =
+                "Analysis failed: " + error.message;
+
+        } finally {
+
+            analysisRunning = false;
+            analyzeBtn.disabled = false;
         }
-
-        /* STEP 4: DISPLAY RESULTS */
-
-        showPosition(0);
-
-        status.textContent =
-            "Analysis complete! Stockfish 19 + Opening Book.";
-
-    } catch (error) {
-
-        console.error(error);
-
-        status.textContent =
-            "Analysis failed: " + error.message;
-
-    } finally {
-
-        analysisRunning = false;
-        analyzeBtn.disabled = false;
     }
-});
+);
 
 /* =========================================
    INITIALIZE
