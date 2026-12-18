@@ -179,8 +179,8 @@ button:disabled {
 .piece-image {
     position: absolute;
 
-    width: 85%;
-    height: 85%;
+    width: 92%;
+    height: 92%;
 
     max-width: none;
     max-height: none;
@@ -191,7 +191,7 @@ button:disabled {
     display: block;
     margin: auto;
 
-    inset: 7.5%;
+    inset: 4%;
 
     user-select: none;
     pointer-events: none;
@@ -408,8 +408,8 @@ footer {
     }
 
     .piece-image {
-        width: 85%;
-        height: 85%;
+        width: 92%;
+        height: 92%;
     }
 
     .move-item {
