@@ -6,7 +6,8 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
    Stockfish 19
    PGN UPLOAD + PASTE
    PLAYER USERNAMES
-   EVALUATION BAR
+   CHESS.COM-STYLE EVALUATION BAR
+   MATE DETECTION
    MOVE CLASSIFICATIONS
    SHOW BEST MOVE
 ========================================= */
@@ -177,8 +178,8 @@ boardContainer.insertBefore(boardRow, board);
 const evaluationColumn = document.createElement("div");
 
 evaluationColumn.style.cssText = `
-    width: 22px;
-    flex: 0 0 22px;
+    width: 28px;
+    flex: 0 0 28px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -200,8 +201,7 @@ const evaluationTrack = document.createElement("div");
 
 evaluationTrack.style.cssText = `
     position: relative;
-    overflow: hidden;
-    width: 18px;
+    width: 22px;
     flex: 1;
     min-height: 100px;
     background: #171717;
@@ -219,6 +219,7 @@ whiteFill.style.cssText = `
     width: 100%;
     height: 50%;
     background: #f8fafc;
+    border-radius: 0 0 3px 3px;
     transition: height 0.35s ease;
 `;
 
@@ -234,7 +235,37 @@ centerLine.style.cssText = `
     z-index: 2;
 `;
 
-evaluationTrack.append(whiteFill, centerLine);
+// Mate label displayed directly on the bar.
+
+const mateLabel = document.createElement("span");
+
+mateLabel.style.cssText = `
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 5px;
+    min-width: 34px;
+    white-space: nowrap;
+    background: rgba(15, 23, 42, 0.94);
+    color: #ffffff;
+    border: 1px solid #94a3b8;
+    border-radius: 4px;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 900;
+    z-index: 5;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+`;
+
+evaluationTrack.append(
+    whiteFill,
+    centerLine,
+    mateLabel
+);
 
 const whiteLabel = document.createElement("span");
 
@@ -252,11 +283,9 @@ evaluationColumn.append(
     whiteLabel
 );
 
-// Put the evaluation bar on the LEFT of the board.
-
 Object.assign(board.style, {
     flex: "1 1 0",
-    width: "calc(100% - 30px)",
+    width: "calc(100% - 36px)",
     maxWidth: "500px",
     minWidth: "0",
     aspectRatio: "1 / 1"
@@ -281,10 +310,78 @@ function expectedPoints(score) {
 }
 
 /* =========================================
+   MATE SCORE HELPERS
+========================================= */
+
+// Stockfish reports mate distance relative to
+// the side whose turn it is.
+//
+// Convert the result to White's perspective.
+
+function whiteMate(mate, fen) {
+
+    if (mate === null || mate === undefined) {
+        return null;
+    }
+
+    return fen.split(" ")[1] === "w"
+        ? mate
+        : -mate;
+}
+
+function formatEvaluation(score, mate = null) {
+
+    if (mate !== null && mate !== undefined) {
+
+        return (mate < 0 ? "-" : "") +
+            "M" + Math.abs(mate);
+    }
+
+    return (score > 0 ? "+" : "") +
+        score.toFixed(2);
+}
+
+/* =========================================
    UPDATE EVALUATION BAR
 ========================================= */
 
-function updateEvaluationBar(score = 0) {
+function updateEvaluationBar(score = 0, mate = null) {
+
+    // A forced mate overrides the normal
+    // centipawn evaluation display.
+
+    if (mate !== null && mate !== undefined) {
+
+        const whiteWinning =
+            mate > 0 ||
+            (mate === 0 && score >= 0);
+
+        // Fill the bar for the winning side.
+
+        whiteFill.style.height =
+            whiteWinning ? "100%" : "0%";
+
+        // Display M3, -M5, etc.
+
+        mateLabel.textContent =
+            (mate < 0 ? "-" : "") +
+            "M" + Math.abs(mate);
+
+        mateLabel.style.display = "flex";
+
+        evaluationTrack.title =
+            "Forced mate: " +
+            mateLabel.textContent +
+            " — " +
+            (whiteWinning ? "White" : "Black") +
+            " wins.";
+
+        return;
+    }
+
+    // Normal evaluation.
+
+    mateLabel.style.display = "none";
 
     const percentage =
         expectedPoints(score) * 100;
@@ -292,18 +389,10 @@ function updateEvaluationBar(score = 0) {
     whiteFill.style.height =
         percentage + "%";
 
-    const scoreText =
-        Math.abs(score) >= 99
-            ? (score > 0 ? "+M" : "-M")
-            : (score > 0 ? "+" : "") + score.toFixed(2);
-
     evaluationTrack.title =
-        `Evaluation: ${scoreText} | White: ${percentage.toFixed(1)}%`;
-
-    evaluationTrack.setAttribute(
-        "aria-label",
-        `Evaluation ${scoreText}, White expected points ${percentage.toFixed(1)} percent`
-    );
+        "Evaluation: " + formatEvaluation(score) +
+        " | White expected points: " +
+        percentage.toFixed(1) + "%";
 }
 
 /* =========================================
@@ -456,7 +545,9 @@ function formatUciMove(uci) {
     const promotion = uci.substring(4);
 
     return `${from} → ${to}` +
-        (promotion ? ` = ${promotion.toUpperCase()}` : "");
+        (promotion
+            ? ` = ${promotion.toUpperCase()}`
+            : "");
 }
 
 /* =========================================
@@ -501,13 +592,29 @@ function startEngine() {
                 );
 
                 if (cp) {
+
+                    // Centipawn score.
+
                     activeRequest.score =
                         Number(cp[1]) / 100;
+
+                    activeRequest.mate = null;
                 }
 
                 if (mate) {
+
+                    // Preserve exact mate distance.
+
+                    activeRequest.mate =
+                        Number(mate[1]);
+
+                    // Use a large score for existing
+                    // expected-points calculations.
+
                     activeRequest.score =
-                        Number(mate[1]) > 0 ? 100 : -100;
+                        Number(mate[1]) >= 0
+                            ? 100
+                            : -100;
                 }
             }
 
@@ -521,7 +628,11 @@ function startEngine() {
                 activeRequest = null;
 
                 request.resolve({
+
                     score: request.score,
+
+                    mate: request.mate,
+
                     bestMove: message.split(" ")[1]
                 });
             }
@@ -557,19 +668,29 @@ function evaluatePosition(fen) {
     return new Promise((resolve, reject) => {
 
         if (!engine || !engineReady) {
-            reject(new Error("Stockfish is not ready."));
+
+            reject(
+                new Error("Stockfish is not ready.")
+            );
+
             return;
         }
 
         if (activeRequest) {
-            reject(new Error("Stockfish is busy."));
+
+            reject(
+                new Error("Stockfish is busy.")
+            );
+
             return;
         }
 
         activeRequest = {
+
             resolve,
             reject,
-            score: 0
+            score: 0,
+            mate: null
         };
 
         engine.postMessage("position fen " + fen);
@@ -844,7 +965,8 @@ function drawBoard(chess, moveIndex = currentIndex) {
 
                 const img = document.createElement("img");
 
-                const color = piece.color === "w" ? "w" : "b";
+                const color =
+                    piece.color === "w" ? "w" : "b";
 
                 const type = {
                     k: "K",
@@ -883,6 +1005,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 badge.title = lastClassification.label;
 
                 Object.assign(badge.style, {
+
                     position: "absolute",
                     top: "2px",
                     right: "2px",
@@ -933,8 +1056,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
         }
     }
 
-    // Display best move arrow when enabled.
-
     if (
         bestMoveVisible &&
         moveResults[moveIndex] &&
@@ -955,10 +1076,7 @@ function toggleBestMove() {
 
     const result = moveResults[currentIndex];
 
-    if (
-        !result ||
-        !isValidUci(result.bestMove)
-    ) {
+    if (!result || !isValidUci(result.bestMove)) {
 
         status.textContent =
             "No legal best move is available.";
@@ -1000,17 +1118,19 @@ function showPosition(index) {
     const result = moveResults[index];
 
     evaluation.textContent = result
-        ? "Evaluation: " + result.score.toFixed(2)
+        ? "Evaluation: " +
+            formatEvaluation(result.score, result.mate)
         : "Evaluation: --";
 
     bestMove.textContent = result
         ? "Best Move: " + formatUciMove(result.bestMove)
         : "Best Move: --";
 
-    // Update the left-side evaluation bar.
+    // Update the left evaluation bar, including mate.
 
     updateEvaluationBar(
-        result ? result.score : 0
+        result ? result.score : 0,
+        result ? result.mate : null
     );
 
     status.textContent =
@@ -1053,21 +1173,16 @@ function displayMoves() {
     const next = document.createElement("button");
 
     next.textContent = "Next →";
-
-    next.disabled =
-        currentIndex >= positions.length;
+    next.disabled = currentIndex >= positions.length;
 
     next.onclick = () => {
         showPosition(currentIndex + 1);
     };
 
-    const showBestButton =
-        document.createElement("button");
+    const showBestButton = document.createElement("button");
 
     showBestButton.textContent =
-        bestMoveVisible
-            ? "Hide Best Move"
-            : "Show Best Move";
+        bestMoveVisible ? "Hide Best Move" : "Show Best Move";
 
     showBestButton.disabled =
         !moveResults[currentIndex] ||
@@ -1172,7 +1287,6 @@ function buildGamePositions(chess) {
 analyzeBtn.addEventListener("click", async function() {
 
     const file = pgnFile.files[0];
-
     const pastedPgn = pgnPasteBox.value.trim();
 
     if (!pastedPgn && !file) {
@@ -1213,6 +1327,7 @@ analyzeBtn.addEventListener("click", async function() {
         buildGamePositions(chess);
 
         if (positions.length === 0) {
+
             throw new Error("No moves found in this PGN.");
         }
 
@@ -1235,6 +1350,11 @@ analyzeBtn.addEventListener("click", async function() {
                 fens[i]
             );
 
+            const mate = whiteMate(
+                result.mate,
+                fens[i]
+            );
+
             scores.push(score);
 
             moveResults.push({
@@ -1244,6 +1364,8 @@ analyzeBtn.addEventListener("click", async function() {
                     : positions[i - 1].san,
 
                 score: score,
+
+                mate: mate,
 
                 bestMove: result.bestMove,
 
@@ -1399,7 +1521,7 @@ analyzeBtn.addEventListener("click", async function() {
         showPosition(0);
 
         status.textContent =
-            "Analysis complete! Evaluation bar updated.";
+            "Analysis complete! Mate detection and evaluation bar ready.";
 
     } catch (error) {
 
@@ -1419,7 +1541,7 @@ analyzeBtn.addEventListener("click", async function() {
    INITIALIZE
 ========================================= */
 
-updateEvaluationBar(0);
+updateEvaluationBar(0, null);
 
 drawBoard(new Chess(), 0);
 
