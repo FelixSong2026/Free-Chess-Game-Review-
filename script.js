@@ -3,7 +3,14 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 
 /* =========================================
    FREE CHESS REVIEW
-   COMPLETE WEBSITE SCRIPT
+   PASSWORD: felixcheckmate
+   Stockfish 19
+   PGN UPLOAD + PASTE
+   PLAYER USERNAMES + ELO + CLOCKS
+   CAPS2-INSPIRED ACCURACY
+   EVALUATION BAR + MATE DETECTION
+   MOVE CLASSIFICATIONS
+   BEST MOVE ARROW
 ========================================= */
 
 /* =========================================
@@ -42,9 +49,7 @@ passwordCard.style.cssText = `
 `;
 
 const lockIcon = document.createElement("div");
-
 lockIcon.textContent = "♟";
-
 lockIcon.style.cssText = `
     font-size: 48px;
     color: #60a5fa;
@@ -52,9 +57,7 @@ lockIcon.style.cssText = `
 `;
 
 const passwordTitle = document.createElement("h1");
-
 passwordTitle.textContent = "Free Chess Review";
-
 passwordTitle.style.cssText = `
     color: #60a5fa;
     font-size: 25px;
@@ -62,10 +65,8 @@ passwordTitle.style.cssText = `
 `;
 
 const passwordDescription = document.createElement("p");
-
 passwordDescription.textContent =
     "Enter your password to access Game Review.";
-
 passwordDescription.style.cssText = `
     color: #cbd5e1;
     margin-bottom: 25px;
@@ -73,7 +74,6 @@ passwordDescription.style.cssText = `
 `;
 
 const passwordInput = document.createElement("input");
-
 passwordInput.type = "password";
 passwordInput.placeholder = "Enter password";
 passwordInput.autocomplete = "current-password";
@@ -92,9 +92,7 @@ passwordInput.style.cssText = `
 `;
 
 const unlockButton = document.createElement("button");
-
 unlockButton.textContent = "Unlock Game Review";
-
 unlockButton.style.cssText = `
     width: 100%;
     padding: 14px;
@@ -108,7 +106,6 @@ unlockButton.style.cssText = `
 `;
 
 const passwordMessage = document.createElement("p");
-
 passwordMessage.style.cssText = `
     color: #ef4444;
     font-size: 13px;
@@ -117,18 +114,12 @@ passwordMessage.style.cssText = `
 `;
 
 function unlockWebsite() {
-
     if (passwordInput.value === REVIEW_PASSWORD) {
-
         passwordOverlay.remove();
-
         document.body.style.overflow = "";
-
     } else {
-
         passwordMessage.textContent =
             "Incorrect password. Please try again.";
-
         passwordInput.value = "";
         passwordInput.focus();
     }
@@ -137,10 +128,7 @@ function unlockWebsite() {
 unlockButton.addEventListener("click", unlockWebsite);
 
 passwordInput.addEventListener("keydown", event => {
-
-    if (event.key === "Enter") {
-        unlockWebsite();
-    }
+    if (event.key === "Enter") unlockWebsite();
 });
 
 passwordCard.append(
@@ -154,7 +142,6 @@ passwordCard.append(
 
 passwordOverlay.appendChild(passwordCard);
 document.body.appendChild(passwordOverlay);
-
 document.body.style.overflow = "hidden";
 
 /* =========================================
@@ -163,16 +150,19 @@ document.body.style.overflow = "hidden";
 
 const pgnFile = document.getElementById("pgnFile");
 const analyzeBtn = document.getElementById("analyzeBtn");
-
 const status = document.getElementById("status");
 const evaluation = document.getElementById("evaluation");
 const bestMove = document.getElementById("bestMove");
 const moveList = document.getElementById("moveList");
 const board = document.getElementById("board");
 
-if (!pgnFile || !analyzeBtn || !status ||
-    !evaluation || !bestMove || !moveList || !board) {
-    throw new Error("A required HTML element is missing. Check your index.html IDs.");
+if (
+    !pgnFile || !analyzeBtn || !status ||
+    !evaluation || !bestMove || !moveList || !board
+) {
+    throw new Error(
+        "A required HTML element is missing. Check index.html."
+    );
 }
 
 let engine = null;
@@ -194,17 +184,12 @@ let bestMoveVisible = false;
 
 const boardContainer = board.parentElement;
 
-boardContainer.style.cssText += `
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-`;
-
-/* CREATE PLAYER HEADER */
+boardContainer.style.display = "flex";
+boardContainer.style.flexDirection = "column";
+boardContainer.style.alignItems = "center";
+boardContainer.style.width = "100%";
 
 function createPlayerHeader(side) {
-
     const isBlack = side === "Black";
 
     const header = document.createElement("div");
@@ -215,13 +200,11 @@ function createPlayerHeader(side) {
         gap: 9px;
         width: 100%;
         max-width: 530px;
-        min-height: 58px;
+        min-height: 65px;
         padding: 5px 10px;
         margin: ${isBlack ? "0 0 7px" : "7px 0 0"};
         box-sizing: border-box;
     `;
-
-    /* AVATAR */
 
     const avatar = document.createElement("div");
 
@@ -261,8 +244,6 @@ function createPlayerHeader(side) {
 
     avatar.append(head, shoulders);
 
-    /* PLAYER DETAILS */
-
     const details = document.createElement("div");
 
     details.style.cssText = `
@@ -275,7 +256,6 @@ function createPlayerHeader(side) {
     `;
 
     const name = document.createElement("div");
-
     name.textContent = side;
 
     name.style.cssText = `
@@ -297,7 +277,21 @@ function createPlayerHeader(side) {
         min-height: 13px;
     `;
 
-    /* PLAYER CLOCK */
+    // Accuracy score for each player.
+
+    const accuracy = document.createElement("div");
+
+    accuracy.textContent = "Accuracy: --";
+
+    accuracy.style.cssText = `
+        color: #86c86e;
+        font-size: 12px;
+        font-weight: bold;
+        font-family: Arial, sans-serif;
+        min-height: 13px;
+    `;
+
+    // Clock.
 
     const clock = document.createElement("div");
 
@@ -318,14 +312,14 @@ function createPlayerHeader(side) {
         box-sizing: border-box;
     `;
 
-    details.append(name, rating);
-
+    details.append(name, rating, accuracy);
     header.append(avatar, details, clock);
 
     return {
         element: header,
         name,
         rating,
+        accuracy,
         clock
     };
 }
@@ -333,10 +327,7 @@ function createPlayerHeader(side) {
 const blackPlayer = createPlayerHeader("Black");
 const whitePlayer = createPlayerHeader("White");
 
-/* DISPLAY PLAYER INFORMATION */
-
 function displayPlayers(headers = {}) {
-
     const whiteName = String(headers.White || "").trim();
     const blackName = String(headers.Black || "").trim();
 
@@ -363,11 +354,63 @@ function displayPlayers(headers = {}) {
             ? `${whiteElo} Elo`
             : "";
 
+    blackPlayer.accuracy.textContent = "Accuracy: --";
+    whitePlayer.accuracy.textContent = "Accuracy: --";
+
     updatePlayerClocks(currentIndex);
 }
 
 /* =========================================
-   4. EVALUATION BAR
+   4. ACCURACY CALCULATION
+========================================= */
+
+// This is a CAPS2-inspired approximation.
+// It is NOT Chess.com's proprietary formula.
+//
+// Inputs are expected-points losses for each
+// player's moves throughout the game.
+//
+// Perfect play = 100.
+// Larger average losses produce lower scores.
+
+function calculateAccuracy(losses) {
+    if (!losses.length) return null;
+
+    const meanLoss =
+        losses.reduce((sum, loss) => sum + loss, 0) /
+        losses.length;
+
+    const accuracy =
+        100 * Math.exp(-2.2 * Math.sqrt(meanLoss));
+
+    return Math.round(
+        Math.max(0, Math.min(100, accuracy)) * 10
+    ) / 10;
+}
+
+function updateAccuracyDisplay(whiteLosses, blackLosses) {
+    const whiteAccuracy = calculateAccuracy(whiteLosses);
+    const blackAccuracy = calculateAccuracy(blackLosses);
+
+    whitePlayer.accuracy.textContent =
+        whiteAccuracy === null
+            ? "Accuracy: --"
+            : `Accuracy: ${whiteAccuracy.toFixed(1)}%`;
+
+    blackPlayer.accuracy.textContent =
+        blackAccuracy === null
+            ? "Accuracy: --"
+            : `Accuracy: ${blackAccuracy.toFixed(1)}%`;
+
+    whitePlayer.accuracy.title =
+        "Estimated accuracy based on expected-points loss";
+
+    blackPlayer.accuracy.title =
+        "Estimated accuracy based on expected-points loss";
+}
+
+/* =========================================
+   5. EVALUATION BAR
 ========================================= */
 
 const boardRow = document.createElement("div");
@@ -395,7 +438,6 @@ evaluationColumn.style.cssText = `
 `;
 
 const blackLabel = document.createElement("span");
-
 blackLabel.textContent = "B";
 
 blackLabel.style.cssText = `
@@ -473,7 +515,6 @@ evaluationTrack.append(
 );
 
 const whiteLabel = document.createElement("span");
-
 whiteLabel.textContent = "W";
 
 whiteLabel.style.cssText = `
@@ -488,10 +529,6 @@ evaluationColumn.append(
     whiteLabel
 );
 
-/* =========================================
-   5. FIXED BOARD LAYOUT
-========================================= */
-
 Object.assign(board.style, {
     flex: "1 1 0",
     width: "calc(100% - 36px)",
@@ -500,9 +537,12 @@ Object.assign(board.style, {
     aspectRatio: "1 / 1"
 });
 
-// IMPORTANT: Insert the empty row first.
-// Then move the board into that row.
-// This order prevents the NotFoundError.
+/* =========================================
+   6. FIXED BOARD LAYOUT
+========================================= */
+
+// Insert the new row before moving the board.
+// This avoids a DOM NotFoundError.
 
 boardContainer.insertBefore(
     blackPlayer.element,
@@ -525,7 +565,7 @@ boardContainer.insertBefore(
 );
 
 /* =========================================
-   6. PGN PASTE BOX
+   7. PGN PASTE BOX
 ========================================= */
 
 const pgnPasteWrapper = document.createElement("div");
@@ -582,71 +622,60 @@ pgnFile.insertAdjacentElement(
 );
 
 /* =========================================
-   7. CLASSIFICATION SYMBOLS
+   8. CLASSIFICATIONS
 ========================================= */
 
 const classifications = {
-
     BRILLIANT: {
         symbol: "!!",
         label: "Brilliant",
         color: "#16b8ad"
     },
-
     GREAT: {
         symbol: "!",
         label: "Great Move",
         color: "#5aa6d1"
     },
-
     BEST: {
         symbol: "★",
         label: "Best Move",
         color: "#8fca3d"
     },
-
     EXCELLENT: {
         symbol: "👍",
         label: "Excellent",
         color: "#8fca3d"
     },
-
     GOOD: {
         symbol: "✓",
         label: "Good",
         color: "#9bc49b"
     },
-
     BOOK: {
         symbol: "📖",
         label: "Book",
         color: "#b99a78"
     },
-
     INACCURACY: {
         symbol: "?!",
         label: "Inaccuracy",
         color: "#f0bd28"
     },
-
     MISTAKE: {
         symbol: "?",
         label: "Mistake",
         color: "#ed8b22"
     },
-
     MISS: {
         symbol: "✕",
         label: "Miss",
         color: "#e65b5b"
     },
-
     BLUNDER: {
         symbol: "??",
         label: "Blunder",
         color: "#d92f3b"
     },
-
     START: {
         symbol: "",
         label: "Starting Position",
@@ -655,11 +684,10 @@ const classifications = {
 };
 
 /* =========================================
-   8. EXPECTED POINTS
+   9. EXPECTED POINTS
 ========================================= */
 
 function expectedPoints(score) {
-
     const boundedScore = Math.max(
         -10,
         Math.min(10, score)
@@ -671,23 +699,18 @@ function expectedPoints(score) {
 }
 
 function formatEvaluation(score, mate = null) {
-
     if (mate !== null && mate !== undefined) {
-
         return (mate < 0 ? "-" : "") +
             "M" + Math.abs(mate);
     }
 
-    if (Math.abs(score) < 0.05) {
-        return "0.0";
-    }
+    if (Math.abs(score) < 0.05) return "0.0";
 
     return (score < 0 ? "-" : "") +
         Math.abs(score).toFixed(1);
 }
 
 function updateEvaluationBar(score = 0, mate = null) {
-
     const isMate =
         mate !== null && mate !== undefined;
 
@@ -696,45 +719,34 @@ function updateEvaluationBar(score = 0, mate = null) {
         : score >= 0;
 
     if (isMate) {
-
         whiteFill.style.height =
             whiteWinning ? "100%" : "0%";
-
     } else {
-
         whiteFill.style.height =
-            (expectedPoints(score) * 100) + "%";
+            expectedPoints(score) * 100 + "%";
     }
 
     barValue.textContent =
         formatEvaluation(score, mate);
 
     if (isMate || Math.abs(score) >= 0.05) {
-
         if (whiteWinning) {
-
             barValue.style.bottom = "5px";
             barValue.style.top = "auto";
             barValue.style.transform = "translateX(-50%)";
             barValue.style.background = "rgba(255,255,255,0.88)";
             barValue.style.color = "#171717";
-
         } else {
-
             barValue.style.top = "5px";
             barValue.style.bottom = "auto";
             barValue.style.transform = "translateX(-50%)";
             barValue.style.background = "rgba(23,23,23,0.90)";
             barValue.style.color = "#ffffff";
         }
-
     } else {
-
         barValue.style.top = "50%";
         barValue.style.bottom = "auto";
-        barValue.style.transform =
-            "translate(-50%, -50%)";
-
+        barValue.style.transform = "translate(-50%, -50%)";
         barValue.style.background = "#64748b";
         barValue.style.color = "#ffffff";
     }
@@ -746,17 +758,15 @@ function updateEvaluationBar(score = 0, mate = null) {
 }
 
 /* =========================================
-   9. UCI MOVE HELPERS
+   10. UCI HELPERS
 ========================================= */
 
 function isValidUci(uci) {
-
     return typeof uci === "string" &&
         /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci);
 }
 
 function formatUciMove(uci) {
-
     if (!isValidUci(uci)) {
         return "No legal move available";
     }
@@ -766,25 +776,20 @@ function formatUciMove(uci) {
     const promotion = uci.substring(4);
 
     return `${from} → ${to}` +
-        (promotion
-            ? ` = ${promotion.toUpperCase()}`
-            : "");
+        (promotion ? ` = ${promotion.toUpperCase()}` : "");
 }
 
 /* =========================================
-   10. START STOCKFISH
+   11. STOCKFISH ENGINE
 ========================================= */
 
 function startEngine() {
-
     try {
-
         engine = new Worker(
             "./stockfish-19-lite-single.js"
         );
 
         engine.onmessage = function(event) {
-
             const message = String(event.data);
 
             if (message === "uciok") {
@@ -792,18 +797,14 @@ function startEngine() {
             }
 
             if (message === "readyok") {
-
                 engineReady = true;
-
-                status.textContent =
-                    "Stockfish 19 is ready!";
+                status.textContent = "Stockfish 19 is ready!";
             }
 
             if (
                 activeRequest &&
                 message.startsWith("info ")
             ) {
-
                 const depthMatch = message.match(
                     /\bdepth\s+(\d+)/
                 );
@@ -813,7 +814,6 @@ function startEngine() {
                     : 0;
 
                 if (depth >= activeRequest.depth) {
-
                     const cp = message.match(
                         /score cp (-?\d+)/
                     );
@@ -823,7 +823,6 @@ function startEngine() {
                     );
 
                     if (cp) {
-
                         activeRequest.score =
                             Number(cp[1]) / 100;
 
@@ -832,14 +831,11 @@ function startEngine() {
                     }
 
                     if (mate) {
-
                         activeRequest.mate =
                             Number(mate[1]);
 
                         activeRequest.score =
-                            Number(mate[1]) >= 0
-                                ? 100
-                                : -100;
+                            Number(mate[1]) >= 0 ? 100 : -100;
 
                         activeRequest.depth = depth;
                     }
@@ -850,13 +846,10 @@ function startEngine() {
                 activeRequest &&
                 message.startsWith("bestmove ")
             ) {
-
                 const request = activeRequest;
-
                 activeRequest = null;
 
                 request.resolve({
-
                     score: request.score,
                     mate: request.mate,
                     bestMove: message.split(" ")[1]
@@ -865,54 +858,35 @@ function startEngine() {
         };
 
         engine.onerror = function(error) {
-
             engineReady = false;
-
-            status.textContent =
-                "Stockfish failed to load.";
-
+            status.textContent = "Stockfish failed to load.";
             console.error(error);
         };
 
         engine.postMessage("uci");
-
     } catch (error) {
-
-        status.textContent =
-            "Could not start Stockfish.";
-
+        status.textContent = "Could not start Stockfish.";
         console.error(error);
     }
 }
 
 /* =========================================
-   11. POSITION ANALYSIS
+   12. POSITION ANALYSIS
 ========================================= */
 
 function evaluatePosition(fen) {
-
     return new Promise((resolve, reject) => {
-
         if (!engine || !engineReady) {
-
-            reject(
-                new Error("Stockfish is not ready.")
-            );
-
+            reject(new Error("Stockfish is not ready."));
             return;
         }
 
         if (activeRequest) {
-
-            reject(
-                new Error("Stockfish is busy.")
-            );
-
+            reject(new Error("Stockfish is busy."));
             return;
         }
 
         activeRequest = {
-
             resolve,
             reject,
             score: 0,
@@ -926,14 +900,12 @@ function evaluatePosition(fen) {
 }
 
 function whiteScore(score, fen) {
-
     return fen.split(" ")[1] === "w"
         ? score
         : -score;
 }
 
 function whiteMate(mate, fen) {
-
     if (mate === null || mate === undefined) {
         return null;
     }
@@ -944,13 +916,11 @@ function whiteMate(mate, fen) {
 }
 
 /* =========================================
-   12. LICHESS OPENING DATABASE
+   13. OPENING DATABASE
 ========================================= */
 
 async function checkBookMove(fen, playedUci) {
-
     try {
-
         const params = new URLSearchParams({
             fen,
             moves: "20",
@@ -963,39 +933,27 @@ async function checkBookMove(fen, playedUci) {
         );
 
         if (!response.ok) {
-
-            throw new Error(
-                "Opening database unavailable."
-            );
+            throw new Error("Opening database unavailable.");
         }
 
         const data = await response.json();
 
-        if (!Array.isArray(data.moves)) {
-            return false;
-        }
+        if (!Array.isArray(data.moves)) return false;
 
         return data.moves.some(move =>
             move.uci === playedUci
         );
-
     } catch (error) {
-
-        console.warn(
-            "Opening database error:",
-            error
-        );
-
+        console.warn("Opening database error:", error);
         return false;
     }
 }
 
 /* =========================================
-   13. CLOCK INFORMATION
+   14. CLOCK HELPERS
 ========================================= */
 
 function parseClockSeconds(comment) {
-
     const match = String(comment || "").match(
         /\[%clk\s+(\d+(?::\d+){0,2}(?:\.\d+)?)\s*\]/i
     );
@@ -1003,24 +961,16 @@ function parseClockSeconds(comment) {
     if (!match) return null;
 
     const parts = match[1].split(":").map(Number);
-
     let seconds;
 
     if (parts.length === 3) {
-
         seconds =
             parts[0] * 3600 +
             parts[1] * 60 +
             parts[2];
-
     } else if (parts.length === 2) {
-
-        seconds =
-            parts[0] * 60 +
-            parts[1];
-
+        seconds = parts[0] * 60 + parts[1];
     } else {
-
         seconds = parts[0];
     }
 
@@ -1028,19 +978,16 @@ function parseClockSeconds(comment) {
 }
 
 function formatClock(seconds) {
-
     if (seconds === null || seconds === undefined) {
         return "--:--";
     }
 
     const total = Math.max(0, Math.floor(seconds));
-
     const hours = Math.floor(total / 3600);
     const minutes = Math.floor((total % 3600) / 60);
     const secs = total % 60;
 
     if (hours > 0) {
-
         return `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     }
 
@@ -1048,7 +995,6 @@ function formatClock(seconds) {
 }
 
 function buildClockHistory(chess) {
-
     clockTimes = Array.from(
         { length: fens.length },
         () => ({
@@ -1060,33 +1006,24 @@ function buildClockHistory(chess) {
     let comments = [];
 
     try {
-
         if (typeof chess.getComments === "function") {
             comments = chess.getComments();
         }
-
     } catch (error) {
-
-        console.warn(
-            "Could not read PGN clock comments.",
-            error
-        );
+        console.warn("Could not read PGN clock comments.", error);
     }
 
     const clockByFen = new Map();
 
     for (const item of comments) {
-
         const seconds = parseClockSeconds(item.comment);
 
         if (seconds !== null && item.fen) {
-
             clockByFen.set(item.fen, seconds);
         }
     }
 
     for (let i = 1; i < fens.length; i++) {
-
         const previous = clockTimes[i - 1];
 
         const current = {
@@ -1097,7 +1034,6 @@ function buildClockHistory(chess) {
         const seconds = clockByFen.get(fens[i]);
 
         if (seconds !== undefined) {
-
             const movingColor = positions[i - 1].color;
 
             if (movingColor === "w") {
@@ -1112,7 +1048,6 @@ function buildClockHistory(chess) {
 }
 
 function updatePlayerClocks(index) {
-
     const clocks = clockTimes[index] || {
         white: null,
         black: null
@@ -1126,21 +1061,18 @@ function updatePlayerClocks(index) {
 }
 
 /* =========================================
-   14. BRILLIANT MOVE DETECTION
+   15. BRILLIANT MOVE DETECTION
 ========================================= */
 
 function isPotentialSacrifice(fen, playedMove) {
-
     if (!["n", "b", "r", "q"].includes(playedMove.piece)) {
         return false;
     }
 
     try {
-
         const after = new Chess(fen);
 
         after.move({
-
             from: playedMove.from,
             to: playedMove.to,
             promotion: playedMove.promotion
@@ -1154,15 +1086,13 @@ function isPotentialSacrifice(fen, playedMove) {
             move.to === playedMove.to &&
             Boolean(move.captured)
         );
-
     } catch (error) {
-
         return false;
     }
 }
 
 /* =========================================
-   15. CLASSIFY MOVES
+   16. MOVE CLASSIFICATIONS
 ========================================= */
 
 function classifyMove({
@@ -1173,7 +1103,6 @@ function classifyMove({
     great,
     missedWin
 }) {
-
     if (isBook) return "BOOK";
     if (brilliant) return "BRILLIANT";
     if (missedWin) return "MISS";
@@ -1189,45 +1118,38 @@ function classifyMove({
 }
 
 /* =========================================
-   16. BEST MOVE ARROW
+   17. BEST MOVE ARROW
 ========================================= */
 
 function drawBestMoveArrow(uci) {
-
     if (!isValidUci(uci)) return;
 
     const from = uci.substring(0, 2);
     const to = uci.substring(2, 4);
-
     const files = "abcdefgh";
 
     const fromCol = files.indexOf(from[0]);
     const fromRow = 8 - Number(from[1]);
-
     const toCol = files.indexOf(to[0]);
     const toRow = 8 - Number(to[1]);
 
     const x1 = fromCol * 100 + 50;
     const y1 = fromRow * 100 + 50;
-
     const x2 = toCol * 100 + 50;
     const y2 = toRow * 100 + 50;
 
     const dx = x2 - x1;
     const dy = y2 - y1;
-
     const distance = Math.hypot(dx, dy);
 
     if (distance === 0) return;
 
     const startX = x1 + dx / distance * 25;
     const startY = y1 + dy / distance * 25;
-
     const endX = x2 - dx / distance * 34;
     const endY = y2 - dy / distance * 34;
 
     const svgNS = "http://www.w3.org/2000/svg";
-
     const svg = document.createElementNS(svgNS, "svg");
 
     svg.setAttribute("viewBox", "0 0 800 800");
@@ -1265,7 +1187,6 @@ function drawBestMoveArrow(uci) {
     svg.appendChild(defs);
 
     [from, to].forEach(squareName => {
-
         const col = files.indexOf(squareName[0]);
         const row = 8 - Number(squareName[1]);
 
@@ -1294,16 +1215,14 @@ function drawBestMoveArrow(uci) {
     line.setAttribute("marker-end", "url(#bestMoveArrowHead)");
 
     svg.appendChild(line);
-
     board.appendChild(svg);
 }
 
 /* =========================================
-   17. DRAW CHESSBOARD
+   18. DRAW CHESSBOARD
 ========================================= */
 
 function drawBoard(chess, moveIndex = currentIndex) {
-
     board.innerHTML = "";
     board.style.position = "relative";
 
@@ -1322,7 +1241,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
         : null;
 
     for (let row = 0; row < 8; row++) {
-
         for (let col = 0; col < 8; col++) {
 
             const square = document.createElement("div");
@@ -1337,7 +1255,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 "abcdefgh"[col] + (8 - row);
 
             if (piece) {
-
                 const img = document.createElement("img");
 
                 const color =
@@ -1364,7 +1281,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 square.appendChild(img);
             }
 
-            /* MOVE CLASSIFICATION BADGE */
+            // Badge beside the moved piece.
 
             if (
                 lastMove &&
@@ -1372,7 +1289,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 lastClassification.symbol &&
                 squareName === lastMove.to
             ) {
-
                 const badge = document.createElement("span");
 
                 badge.className = "move-evaluation-badge";
@@ -1380,7 +1296,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 badge.title = lastClassification.label;
 
                 Object.assign(badge.style, {
-
                     position: "absolute",
                     top: "2px",
                     right: "2px",
@@ -1407,10 +1322,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 square.appendChild(badge);
             }
 
-            /* COORDINATES */
-
             if (col === 0) {
-
                 const rank = document.createElement("span");
 
                 rank.className = "square-coordinate";
@@ -1420,7 +1332,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
             }
 
             if (row === 7) {
-
                 const file = document.createElement("span");
 
                 file.className = "square-coordinate";
@@ -1433,33 +1344,25 @@ function drawBoard(chess, moveIndex = currentIndex) {
         }
     }
 
-    /* BEST MOVE ARROW */
-
     if (
         bestMoveVisible &&
         moveResults[moveIndex] &&
         isValidUci(moveResults[moveIndex].bestMove)
     ) {
-
-        drawBestMoveArrow(
-            moveResults[moveIndex].bestMove
-        );
+        drawBestMoveArrow(moveResults[moveIndex].bestMove);
     }
 }
 
 /* =========================================
-   18. SHOW OR HIDE BEST MOVE
+   19. BEST MOVE BUTTON
 ========================================= */
 
 function toggleBestMove() {
-
     const result = moveResults[currentIndex];
 
     if (!result || !isValidUci(result.bestMove)) {
-
         status.textContent =
             "No legal best move is available.";
-
         return;
     }
 
@@ -1478,14 +1381,11 @@ function toggleBestMove() {
 }
 
 /* =========================================
-   19. SHOW POSITION
+   20. SHOW POSITION
 ========================================= */
 
 function showPosition(index) {
-
-    if (index < 0 || index >= fens.length) {
-        return;
-    }
+    if (index < 0 || index >= fens.length) return;
 
     currentIndex = index;
     bestMoveVisible = false;
@@ -1521,27 +1421,22 @@ function showPosition(index) {
 }
 
 /* =========================================
-   20. DISPLAY MOVE LIST
+   21. DISPLAY MOVE LIST
 ========================================= */
 
 function displayMoves() {
-
     moveList.innerHTML = "";
 
-    if (moveResults.length === 0) {
-
+    if (!moveResults.length) {
         moveList.textContent =
             "Move list will appear here.";
-
         return;
     }
 
     const navigation = document.createElement("div");
-
     navigation.className = "move-navigation";
 
     const previous = document.createElement("button");
-
     previous.textContent = "← Previous";
     previous.disabled = currentIndex === 0;
 
@@ -1550,7 +1445,6 @@ function displayMoves() {
     };
 
     const next = document.createElement("button");
-
     next.textContent = "Next →";
     next.disabled = currentIndex >= positions.length;
 
@@ -1561,9 +1455,7 @@ function displayMoves() {
     const showBestButton = document.createElement("button");
 
     showBestButton.textContent =
-        bestMoveVisible
-            ? "Hide Best Move"
-            : "Show Best Move";
+        bestMoveVisible ? "Hide Best Move" : "Show Best Move";
 
     showBestButton.disabled =
         !moveResults[currentIndex] ||
@@ -1571,26 +1463,16 @@ function displayMoves() {
 
     showBestButton.onclick = toggleBestMove;
 
-    navigation.append(
-        previous,
-        next,
-        showBestButton
-    );
-
+    navigation.append(previous, next, showBestButton);
     moveList.appendChild(navigation);
 
-    /* MOVE CLASSIFICATIONS */
-
     const list = document.createElement("div");
-
     list.className = "move-classifications";
 
     moveResults.forEach((result, index) => {
-
         if (index === 0) return;
 
         const item = document.createElement("button");
-
         item.className = "move-item";
 
         const moveNumber = Math.ceil(index / 2);
@@ -1601,12 +1483,10 @@ function displayMoves() {
         }
 
         const number = document.createElement("span");
-
         number.className = "move-number";
         number.textContent = `${moveNumber}${side}`;
 
         const notation = document.createElement("span");
-
         notation.className = "move-notation";
         notation.textContent = result.san;
 
@@ -1614,7 +1494,6 @@ function displayMoves() {
             classifications[result.classification];
 
         const symbol = document.createElement("span");
-
         symbol.className = "move-symbol";
         symbol.textContent = classification.symbol;
         symbol.style.color = classification.color;
@@ -1639,11 +1518,10 @@ function displayMoves() {
 }
 
 /* =========================================
-   21. BUILD GAME POSITIONS
+   22. BUILD GAME POSITIONS
 ========================================= */
 
 function buildGamePositions(chess) {
-
     positions = chess.history({
         verbose: true
     });
@@ -1657,14 +1535,13 @@ function buildGamePositions(chess) {
     fens = [replay.fen()];
 
     for (const move of positions) {
-
         replay.move(move);
         fens.push(replay.fen());
     }
 }
 
 /* =========================================
-   22. ANALYZE GAME
+   23. ACCURACY + GAME REVIEW
 ========================================= */
 
 analyzeBtn.addEventListener("click", async function() {
@@ -1673,18 +1550,14 @@ analyzeBtn.addEventListener("click", async function() {
     const pastedPgn = pgnPasteBox.value.trim();
 
     if (!pastedPgn && !file) {
-
         status.textContent =
             "Please upload a PGN file or paste your PGN.";
-
         return;
     }
 
     if (!engineReady) {
-
         status.textContent =
             "Please wait for Stockfish 19.";
-
         return;
     }
 
@@ -1695,28 +1568,21 @@ analyzeBtn.addEventListener("click", async function() {
 
     try {
 
-        /* LOAD PGN */
+        /* LOAD GAME */
 
         status.textContent = "Loading PGN...";
 
         const pgn = pastedPgn || await file.text();
 
         const chess = new Chess();
-
         chess.loadPgn(pgn);
 
-        // Read player names and ratings.
-
         displayPlayers(chess.header());
-
         buildGamePositions(chess);
-
-        // Read available clock annotations.
 
         buildClockHistory(chess);
 
-        if (positions.length === 0) {
-
+        if (!positions.length) {
             throw new Error("No moves found in this PGN.");
         }
 
@@ -1725,8 +1591,12 @@ analyzeBtn.addEventListener("click", async function() {
         currentIndex = 0;
 
         const scores = [];
+        const whiteLosses = [];
+        const blackLosses = [];
 
-        /* ANALYZE EVERY POSITION */
+        /* =================================
+           STEP 1: ANALYZE EVERY POSITION
+        ================================= */
 
         for (let i = 0; i < fens.length; i++) {
 
@@ -1763,12 +1633,16 @@ analyzeBtn.addEventListener("click", async function() {
 
                 isBook: false,
                 isBest: false,
+
                 loss: 0,
+                accuracyLoss: 0,
                 improvement: 0
             });
         }
 
-        /* CHECK OPENING DATABASE */
+        /* =================================
+           STEP 2: OPENING BOOK
+        ================================= */
 
         let stillInBook = true;
 
@@ -1798,7 +1672,9 @@ analyzeBtn.addEventListener("click", async function() {
             }
         }
 
-        /* CLASSIFY EVERY MOVE */
+        /* =================================
+           STEP 3: CLASSIFY MOVES + TRACK ACCURACY
+        ================================= */
 
         for (let i = 1; i < moveResults.length; i++) {
 
@@ -1814,6 +1690,9 @@ analyzeBtn.addEventListener("click", async function() {
 
             moveResults[i].isBest = isBest;
 
+            // Evaluation from the perspective
+            // of the player who made this move.
+
             const moverSign =
                 playedMove.color === "w" ? 1 : -1;
 
@@ -1823,28 +1702,52 @@ analyzeBtn.addEventListener("click", async function() {
             const sideScoreAfter =
                 scores[i] * moverSign;
 
+            // Expected points before and after
+            // the player's actual move.
+
             const expectedBefore =
                 expectedPoints(sideScoreBefore);
 
             const expectedAfter =
                 expectedPoints(sideScoreAfter);
 
-            const loss = Math.min(
+            const rawLoss = Math.min(
                 1,
-                Math.max(0, expectedBefore - expectedAfter)
+                Math.max(
+                    0,
+                    expectedBefore - expectedAfter
+                )
             );
 
-            const improvement =
+            moveResults[i].improvement =
                 sideScoreAfter - sideScoreBefore;
 
-            moveResults[i].loss = loss;
-            moveResults[i].improvement = improvement;
+            moveResults[i].loss = rawLoss;
 
-            /* BRILLIANT */
+            // Book moves and exact engine-best moves
+            // receive zero accuracy penalty.
+
+            const accuracyLoss =
+                moveResults[i].isBook || isBest
+                    ? 0
+                    : rawLoss;
+
+            moveResults[i].accuracyLoss =
+                accuracyLoss;
+
+            // Save each player's own move losses.
+
+            if (playedMove.color === "w") {
+                whiteLosses.push(accuracyLoss);
+            } else {
+                blackLosses.push(accuracyLoss);
+            }
+
+            /* BRILLIANT MOVE */
 
             const brilliant =
                 !moveResults[i].isBook &&
-                loss <= 0.02 &&
+                accuracyLoss <= 0.02 &&
                 sideScoreBefore < 2.0 &&
                 sideScoreAfter >= -0.5 &&
                 isPotentialSacrifice(
@@ -1863,20 +1766,22 @@ analyzeBtn.addEventListener("click", async function() {
             const great =
                 !isBest &&
                 !moveResults[i].isBook &&
-                loss <= 0.05 &&
+                accuracyLoss <= 0.05 &&
                 (
                     onlyLegalMove ||
                     (
-                        improvement >= 0.30 &&
+                        moveResults[i].improvement >= 0.30 &&
                         sideScoreBefore <= 0.5 &&
                         sideScoreAfter >= 0.5
                     )
                 );
 
-            /* MISS */
+            /* MISSED WIN */
 
             const previousMove =
-                i >= 2 ? moveResults[i - 1] : null;
+                i >= 2
+                    ? moveResults[i - 1]
+                    : null;
 
             const opponentMadeError =
                 previousMove &&
@@ -1890,28 +1795,44 @@ analyzeBtn.addEventListener("click", async function() {
                 opponentMadeError &&
                 expectedBefore >= 0.80 &&
                 expectedAfter < 0.80 &&
-                loss >= 0.02;
+                rawLoss >= 0.02;
 
             /* FINAL CLASSIFICATION */
 
             moveResults[i].classification =
                 classifyMove({
 
-                    loss,
+                    loss: rawLoss,
+
                     isBook: moveResults[i].isBook,
+
                     isBest,
+
                     brilliant,
+
                     great,
+
                     missedWin
                 });
         }
 
-        /* DISPLAY RESULTS */
+        /* =================================
+           STEP 4: CALCULATE BOTH ACCURACY SCORES
+        ================================= */
+
+        updateAccuracyDisplay(
+            whiteLosses,
+            blackLosses
+        );
+
+        /* =================================
+           STEP 5: SHOW GAME REVIEW
+        ================================= */
 
         showPosition(0);
 
         status.textContent =
-            "Analysis complete! Game Review ready.";
+            "Analysis complete! Accuracy and Game Review ready.";
 
     } catch (error) {
 
@@ -1928,7 +1849,7 @@ analyzeBtn.addEventListener("click", async function() {
 });
 
 /* =========================================
-   23. INITIALIZE
+   24. INITIALIZE
 ========================================= */
 
 displayPlayers({});
