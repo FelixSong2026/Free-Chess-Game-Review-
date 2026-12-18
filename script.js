@@ -34,55 +34,61 @@ const classifications = {
     BRILLIANT: {
         symbol: "!!",
         label: "Brilliant",
-        color: "#20a464"
+        color: "#16b8ad"
     },
 
     GREAT: {
         symbol: "!",
         label: "Great Move",
-        color: "#20a464"
+        color: "#5aa6d1"
     },
 
     BEST: {
         symbol: "★",
         label: "Best Move",
-        color: "#20a464"
+        color: "#8fca3d"
     },
 
     EXCELLENT: {
-        symbol: "✓",
+        symbol: "👍",
         label: "Excellent",
-        color: "#20a464"
+        color: "#8fca3d"
     },
 
     GOOD: {
-        symbol: "",
+        symbol: "✓",
         label: "Good",
-        color: "#8b929e"
+        color: "#9bc49b"
     },
 
     BOOK: {
         symbol: "📖",
-        label: "Book Move",
-        color: "#8b929e"
+        label: "Book",
+        color: "#b99a78"
     },
 
     INACCURACY: {
         symbol: "?!",
         label: "Inaccuracy",
-        color: "#e0a52b"
+        color: "#f0bd28"
     },
 
     MISTAKE: {
         symbol: "?",
         label: "Mistake",
-        color: "#e58b35"
+        color: "#ed8b22"
+    },
+
+    MISS: {
+        symbol: "✕",
+        label: "Miss",
+        color: "#e65b5b"
     },
 
     BLUNDER: {
         symbol: "??",
         label: "Blunder",
-        color: "#e05252"
+        color: "#d92f3b"
     },
 
     START: {
@@ -248,11 +254,24 @@ async function checkBookMove(fen, playedUci) {
    CHESSBOARD
 ========================================= */
 
-function drawBoard(chess) {
+function drawBoard(chess, moveIndex = currentIndex) {
 
     board.innerHTML = "";
 
     const position = chess.board();
+
+    // Get the move that led to the currently displayed position.
+    const lastMove = moveIndex > 0
+        ? positions[moveIndex - 1]
+        : null;
+
+    const lastResult = moveIndex > 0
+        ? moveResults[moveIndex]
+        : null;
+
+    const lastClassification = lastResult
+        ? classifications[lastResult.classification]
+        : null;
 
     for (let row = 0; row < 8; row++) {
 
@@ -265,6 +284,9 @@ function drawBoard(chess) {
                 ((row + col) % 2 === 0 ? "light" : "dark");
 
             const piece = position[row][col];
+
+            const squareName =
+                "abcdefgh"[col] + (8 - row);
 
             if (piece) {
 
@@ -292,6 +314,59 @@ function drawBoard(chess) {
                 img.draggable = false;
 
                 square.appendChild(img);
+            }
+
+            // Show the classification badge beside the moved piece.
+            if (
+                lastMove &&
+                lastResult &&
+                lastClassification &&
+                lastClassification.symbol &&
+                squareName === lastMove.to
+            ) {
+
+                const badge = document.createElement("span");
+
+                badge.className = "move-evaluation-badge";
+
+                badge.textContent =
+                    lastClassification.symbol;
+
+                badge.title =
+                    lastClassification.label;
+
+                badge.setAttribute(
+                    "aria-label",
+                    lastClassification.label
+                );
+
+                Object.assign(badge.style, {
+                    position: "absolute",
+                    top: "2px",
+                    right: "2px",
+                    width: "23px",
+                    height: "23px",
+                    minWidth: "23px",
+                    borderRadius: "50%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: lastClassification.color,
+                    color: "#ffffff",
+                    border: "2px solid rgba(255,255,255,0.95)",
+                    boxShadow: "0 1px 4px rgba(0,0,0,0.55)",
+                    fontFamily: "Arial, sans-serif",
+                    fontSize: lastClassification.symbol.length > 1
+                        ? "10px"
+                        : "13px",
+                    fontWeight: "900",
+                    lineHeight: "1",
+                    zIndex: "5",
+                    pointerEvents: "none",
+                    boxSizing: "border-box"
+                });
+
+                square.appendChild(badge);
             }
 
             if (col === 0) {
@@ -368,7 +443,8 @@ function classifyMove(
     improvement,
     isBook,
     isBest,
-    brilliant
+    brilliant,
+    missedWin
 ) {
 
     // Opening database takes priority.
@@ -379,6 +455,9 @@ function classifyMove(
 
     // Sound potential sacrifice.
     if (brilliant) return "BRILLIANT";
+
+    // Approximation of a missed winning opportunity.
+    if (missedWin) return "MISS";
 
     // Strong improvement in the position.
     if (improvement >= 0.30 && loss <= 0.15) {
@@ -410,7 +489,7 @@ function showPosition(index) {
 
     const chess = new Chess(fens[index]);
 
-    drawBoard(chess);
+    drawBoard(chess, index);
 
     const result = moveResults[index];
 
@@ -720,6 +799,22 @@ analyzeBtn.addEventListener("click", async function() {
 
             moveResults[i].loss = loss;
 
+            // Approximate a missed win: the moving side was clearly
+            // winning before the move but loses most of that advantage.
+
+            const sideScoreBefore = whiteMoved
+                ? scores[i - 1]
+                : -scores[i - 1];
+
+            const sideScoreAfter = whiteMoved
+                ? scores[i]
+                : -scores[i];
+
+            const missedWin =
+                sideScoreBefore >= 2.0 &&
+                sideScoreAfter < 1.0 &&
+                loss >= 0.8;
+
             // Detect a potential sound sacrifice.
 
             const brilliant = !isBest &&
@@ -736,7 +831,8 @@ analyzeBtn.addEventListener("click", async function() {
                     improvement,
                     moveResults[i].isBook,
                     isBest,
-                    brilliant
+                    brilliant,
+                    missedWin
                 );
         }
 
@@ -765,6 +861,6 @@ analyzeBtn.addEventListener("click", async function() {
    INITIALIZE
 ========================================= */
 
-drawBoard(new Chess());
+drawBoard(new Chess(), 0);
 
 startEngine();
