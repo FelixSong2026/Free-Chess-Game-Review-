@@ -3,16 +3,16 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 
 /* =========================================
    FREE CHESS REVIEW
-   Stockfish 19 + Lichess Opening Explorer
-   PGN UPLOAD + PGN PASTE
+   Stockfish 19
+   PGN UPLOAD + PASTE
    PLAYER USERNAMES
-   EXPECTED-POINTS CLASSIFICATIONS
+   EVALUATION BAR
+   MOVE CLASSIFICATIONS
    SHOW BEST MOVE
 ========================================= */
 
 const pgnFile = document.getElementById("pgnFile");
 const analyzeBtn = document.getElementById("analyzeBtn");
-
 const status = document.getElementById("status");
 const evaluation = document.getElementById("evaluation");
 const bestMove = document.getElementById("bestMove");
@@ -31,61 +31,48 @@ let currentIndex = 0;
 let bestMoveVisible = false;
 
 /* =========================================
-   PLAYER INFORMATION
+   BOARD LAYOUT
 ========================================= */
 
-// Display player names above the chessboard.
+const boardContainer = board.parentElement;
+
+boardContainer.style.display = "flex";
+boardContainer.style.flexDirection = "column";
+boardContainer.style.alignItems = "center";
+
+/* =========================================
+   PLAYER INFORMATION
+========================================= */
 
 const playerInfo = document.createElement("div");
 
 playerInfo.style.cssText = `
     display: none;
     width: 100%;
-    max-width: 500px;
+    max-width: 530px;
     margin: 0 auto 12px;
     justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
+    gap: 10px;
 `;
 
-if (board.parentElement) {
-    board.parentElement.style.flexDirection = "column";
-    board.parentElement.style.alignItems = "center";
-    board.parentElement.insertBefore(playerInfo, board);
-}
-
-function getPlayerName(value) {
-
-    const name = String(value || "").trim();
-
-    if (
-        !name ||
-        name === "?" ||
-        name.toLowerCase() === "unknown" ||
-        name.toLowerCase() === "anonymous"
-    ) {
-        return "";
-    }
-
-    return name;
-}
+boardContainer.insertBefore(playerInfo, board);
 
 function displayPlayers(headers = {}) {
 
-    const whiteName = getPlayerName(headers.White);
-    const blackName = getPlayerName(headers.Black);
-
     playerInfo.innerHTML = "";
 
-    if (!whiteName && !blackName) {
-        playerInfo.style.display = "none";
-        return;
-    }
+    const whiteName = String(headers.White || "").trim();
+    const blackName = String(headers.Black || "").trim();
 
     function createPlayer(label, name, color) {
 
-        if (!name) return null;
+        if (
+            !name ||
+            name === "?" ||
+            name.toLowerCase() === "unknown"
+        ) {
+            return null;
+        }
 
         const container = document.createElement("div");
 
@@ -95,7 +82,7 @@ function displayPlayers(headers = {}) {
             gap: 8px;
             background: #1e293b;
             border: 1px solid #334155;
-            padding: 9px 13px;
+            padding: 9px 12px;
             border-radius: 8px;
             min-width: 0;
             flex: 1;
@@ -127,14 +114,12 @@ function displayPlayers(headers = {}) {
             font-size: 11px;
             color: #94a3b8;
             margin-bottom: 3px;
-            text-transform: uppercase;
             font-weight: bold;
         `;
 
         const username = document.createElement("div");
 
         username.textContent = name;
-
         username.title = name;
 
         username.style.cssText = `
@@ -147,7 +132,6 @@ function displayPlayers(headers = {}) {
         `;
 
         text.append(playerLabel, username);
-
         container.append(dot, text);
 
         return container;
@@ -168,11 +152,162 @@ function displayPlayers(headers = {}) {
     if (white) playerInfo.appendChild(white);
     if (black) playerInfo.appendChild(black);
 
-    playerInfo.style.display = "flex";
+    playerInfo.style.display =
+        white || black ? "flex" : "none";
 }
 
 /* =========================================
-   PGN COPY AND PASTE INPUT
+   EVALUATION BAR
+========================================= */
+
+const boardRow = document.createElement("div");
+
+boardRow.style.cssText = `
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 530px;
+    margin: 0 auto;
+`;
+
+boardContainer.insertBefore(boardRow, board);
+
+const evaluationColumn = document.createElement("div");
+
+evaluationColumn.style.cssText = `
+    width: 22px;
+    flex: 0 0 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    align-self: stretch;
+`;
+
+const blackLabel = document.createElement("span");
+
+blackLabel.textContent = "B";
+
+blackLabel.style.cssText = `
+    color: #64748b;
+    font-size: 10px;
+    font-weight: bold;
+`;
+
+const evaluationTrack = document.createElement("div");
+
+evaluationTrack.style.cssText = `
+    position: relative;
+    overflow: hidden;
+    width: 18px;
+    flex: 1;
+    min-height: 100px;
+    background: #171717;
+    border: 1px solid #64748b;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+`;
+
+const whiteFill = document.createElement("div");
+
+whiteFill.style.cssText = `
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 50%;
+    background: #f8fafc;
+    transition: height 0.35s ease;
+`;
+
+const centerLine = document.createElement("div");
+
+centerLine.style.cssText = `
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: #64748b;
+    z-index: 2;
+`;
+
+evaluationTrack.append(whiteFill, centerLine);
+
+const whiteLabel = document.createElement("span");
+
+whiteLabel.textContent = "W";
+
+whiteLabel.style.cssText = `
+    color: #f8fafc;
+    font-size: 10px;
+    font-weight: bold;
+`;
+
+evaluationColumn.append(
+    blackLabel,
+    evaluationTrack,
+    whiteLabel
+);
+
+// Put the evaluation bar on the LEFT of the board.
+
+Object.assign(board.style, {
+    flex: "1 1 0",
+    width: "calc(100% - 30px)",
+    maxWidth: "500px",
+    minWidth: "0",
+    aspectRatio: "1 / 1"
+});
+
+boardRow.append(evaluationColumn, board);
+
+/* =========================================
+   EXPECTED POINTS
+========================================= */
+
+function expectedPoints(score) {
+
+    const boundedScore = Math.max(
+        -10,
+        Math.min(10, score)
+    );
+
+    return 1 / (
+        1 + Math.exp(-1.1 * boundedScore)
+    );
+}
+
+/* =========================================
+   UPDATE EVALUATION BAR
+========================================= */
+
+function updateEvaluationBar(score = 0) {
+
+    const percentage =
+        expectedPoints(score) * 100;
+
+    whiteFill.style.height =
+        percentage + "%";
+
+    const scoreText =
+        Math.abs(score) >= 99
+            ? (score > 0 ? "+M" : "-M")
+            : (score > 0 ? "+" : "") + score.toFixed(2);
+
+    evaluationTrack.title =
+        `Evaluation: ${scoreText} | White: ${percentage.toFixed(1)}%`;
+
+    evaluationTrack.setAttribute(
+        "aria-label",
+        `Evaluation ${scoreText}, White expected points ${percentage.toFixed(1)} percent`
+    );
+}
+
+/* =========================================
+   PGN COPY AND PASTE
 ========================================= */
 
 const pgnPasteWrapper = document.createElement("div");
@@ -198,7 +333,7 @@ const pgnPasteBox = document.createElement("textarea");
 pgnPasteBox.id = "pgnPasteBox";
 
 pgnPasteBox.placeholder =
-    'Paste your chess PGN here...\n\nExample:\n[White "Username1"]\n[Black "Username2"]\n\n1. e4 e5 2. Nf3 Nc6';
+    'Paste your chess PGN here...\n\nExample:\n[White "Felix"]\n[Black "Opponent"]\n\n1. e4 e5 2. Nf3 Nc6';
 
 pgnPasteBox.rows = 8;
 pgnPasteBox.spellcheck = false;
@@ -228,7 +363,7 @@ pgnFile.insertAdjacentElement(
 );
 
 /* =========================================
-   CLASSIFICATION SYMBOLS
+   CLASSIFICATIONS
 ========================================= */
 
 const classifications = {
@@ -301,23 +436,7 @@ const classifications = {
 };
 
 /* =========================================
-   EXPECTED POINTS CONVERSION
-========================================= */
-
-function expectedPoints(score) {
-
-    const boundedScore = Math.max(
-        -10,
-        Math.min(10, score)
-    );
-
-    return 1 / (
-        1 + Math.exp(-1.1 * boundedScore)
-    );
-}
-
-/* =========================================
-   UCI MOVE HELPERS
+   UCI HELPERS
 ========================================= */
 
 function isValidUci(uci) {
@@ -337,9 +456,7 @@ function formatUciMove(uci) {
     const promotion = uci.substring(4);
 
     return `${from} → ${to}` +
-        (promotion
-            ? ` = ${promotion.toUpperCase()}`
-            : "");
+        (promotion ? ` = ${promotion.toUpperCase()}` : "");
 }
 
 /* =========================================
@@ -384,17 +501,13 @@ function startEngine() {
                 );
 
                 if (cp) {
-
                     activeRequest.score =
                         Number(cp[1]) / 100;
                 }
 
                 if (mate) {
-
                     activeRequest.score =
-                        Number(mate[1]) > 0
-                            ? 100
-                            : -100;
+                        Number(mate[1]) > 0 ? 100 : -100;
                 }
             }
 
@@ -408,9 +521,7 @@ function startEngine() {
                 activeRequest = null;
 
                 request.resolve({
-
                     score: request.score,
-
                     bestMove: message.split(" ")[1]
                 });
             }
@@ -446,34 +557,22 @@ function evaluatePosition(fen) {
     return new Promise((resolve, reject) => {
 
         if (!engine || !engineReady) {
-
-            reject(
-                new Error("Stockfish is not ready.")
-            );
-
+            reject(new Error("Stockfish is not ready."));
             return;
         }
 
         if (activeRequest) {
-
-            reject(
-                new Error("Stockfish is busy.")
-            );
-
+            reject(new Error("Stockfish is busy."));
             return;
         }
 
         activeRequest = {
-
             resolve,
             reject,
             score: 0
         };
 
-        engine.postMessage(
-            "position fen " + fen
-        );
-
+        engine.postMessage("position fen " + fen);
         engine.postMessage("go depth 10");
     });
 }
@@ -498,11 +597,8 @@ async function checkBookMove(fen, playedUci) {
     try {
 
         const params = new URLSearchParams({
-
             fen: fen,
-
             moves: "20",
-
             topGames: "0"
         });
 
@@ -513,10 +609,7 @@ async function checkBookMove(fen, playedUci) {
         const response = await fetch(url);
 
         if (!response.ok) {
-
-            throw new Error(
-                "Opening database unavailable."
-            );
+            throw new Error("Opening database unavailable.");
         }
 
         const data = await response.json();
@@ -531,11 +624,7 @@ async function checkBookMove(fen, playedUci) {
 
     } catch (error) {
 
-        console.warn(
-            "Opening database error:",
-            error
-        );
-
+        console.warn("Opening database error:", error);
         return false;
     }
 }
@@ -546,11 +635,7 @@ async function checkBookMove(fen, playedUci) {
 
 function isPotentialSacrifice(fen, playedMove) {
 
-    if (
-        !["n", "b", "r", "q"].includes(
-            playedMove.piece
-        )
-    ) {
+    if (!["n", "b", "r", "q"].includes(playedMove.piece)) {
         return false;
     }
 
@@ -559,21 +644,16 @@ function isPotentialSacrifice(fen, playedMove) {
         const after = new Chess(fen);
 
         after.move({
-
             from: playedMove.from,
-
             to: playedMove.to,
-
             promotion: playedMove.promotion
         });
 
         const opponentMoves = after.moves({
-
             verbose: true
         });
 
         return opponentMoves.some(move =>
-
             move.to === playedMove.to &&
             Boolean(move.captured)
         );
@@ -598,28 +678,21 @@ function classifyMove({
 }) {
 
     if (isBook) return "BOOK";
-
     if (brilliant) return "BRILLIANT";
-
     if (missedWin) return "MISS";
-
     if (isBest) return "BEST";
-
     if (great) return "GREAT";
 
     if (loss <= 0.02) return "EXCELLENT";
-
     if (loss <= 0.05) return "GOOD";
-
     if (loss <= 0.10) return "INACCURACY";
-
     if (loss <= 0.20) return "MISTAKE";
 
     return "BLUNDER";
 }
 
 /* =========================================
-   DRAW BEST MOVE ARROW
+   BEST MOVE ARROW
 ========================================= */
 
 function drawBestMoveArrow(uci) {
@@ -650,27 +723,15 @@ function drawBestMoveArrow(uci) {
 
     if (distance === 0) return;
 
-    const startOffset = 25;
-    const endOffset = 34;
+    const startX = x1 + dx / distance * 25;
+    const startY = y1 + dy / distance * 25;
 
-    const startX =
-        x1 + dx / distance * startOffset;
-
-    const startY =
-        y1 + dy / distance * startOffset;
-
-    const endX =
-        x2 - dx / distance * endOffset;
-
-    const endY =
-        y2 - dy / distance * endOffset;
+    const endX = x2 - dx / distance * 34;
+    const endY = y2 - dy / distance * 34;
 
     const svgNS = "http://www.w3.org/2000/svg";
 
-    const svg = document.createElementNS(
-        svgNS,
-        "svg"
-    );
+    const svg = document.createElementNS(svgNS, "svg");
 
     svg.setAttribute("viewBox", "0 0 800 800");
     svg.setAttribute("preserveAspectRatio", "none");
@@ -684,18 +745,10 @@ function drawBestMoveArrow(uci) {
         height: 100%;
         z-index: 10;
         pointer-events: none;
-        overflow: visible;
     `;
 
-    const defs = document.createElementNS(
-        svgNS,
-        "defs"
-    );
-
-    const marker = document.createElementNS(
-        svgNS,
-        "marker"
-    );
+    const defs = document.createElementNS(svgNS, "defs");
+    const marker = document.createElementNS(svgNS, "marker");
 
     marker.setAttribute("id", "bestMoveArrowHead");
     marker.setAttribute("markerWidth", "8");
@@ -705,33 +758,21 @@ function drawBestMoveArrow(uci) {
     marker.setAttribute("orient", "auto");
     marker.setAttribute("viewBox", "0 0 10 10");
 
-    const arrowHead = document.createElementNS(
-        svgNS,
-        "path"
-    );
+    const arrowHead = document.createElementNS(svgNS, "path");
 
-    arrowHead.setAttribute(
-        "d",
-        "M 0 0 L 10 5 L 0 10 z"
-    );
-
+    arrowHead.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
     arrowHead.setAttribute("fill", "#16a34a");
 
     marker.appendChild(arrowHead);
     defs.appendChild(marker);
     svg.appendChild(defs);
 
-    // Highlight the starting and destination squares.
-
     [from, to].forEach(squareName => {
 
         const col = files.indexOf(squareName[0]);
         const row = 8 - Number(squareName[1]);
 
-        const rect = document.createElementNS(
-            svgNS,
-            "rect"
-        );
+        const rect = document.createElementNS(svgNS, "rect");
 
         rect.setAttribute("x", col * 100 + 5);
         rect.setAttribute("y", row * 100 + 5);
@@ -744,64 +785,20 @@ function drawBestMoveArrow(uci) {
         svg.appendChild(rect);
     });
 
-    const line = document.createElementNS(
-        svgNS,
-        "line"
-    );
+    const line = document.createElementNS(svgNS, "line");
 
     line.setAttribute("x1", startX);
     line.setAttribute("y1", startY);
     line.setAttribute("x2", endX);
     line.setAttribute("y2", endY);
-
     line.setAttribute("stroke", "#16a34a");
     line.setAttribute("stroke-width", "14");
     line.setAttribute("stroke-linecap", "round");
-
-    line.setAttribute(
-        "marker-end",
-        "url(#bestMoveArrowHead)"
-    );
-
-    line.setAttribute("opacity", "0.95");
+    line.setAttribute("marker-end", "url(#bestMoveArrowHead)");
 
     svg.appendChild(line);
 
     board.appendChild(svg);
-}
-
-/* =========================================
-   SHOW / HIDE BEST MOVE
-========================================= */
-
-function toggleBestMove() {
-
-    const result = moveResults[currentIndex];
-
-    if (
-        !result ||
-        !isValidUci(result.bestMove)
-    ) {
-
-        status.textContent =
-            "No legal best move is available in this position.";
-
-        return;
-    }
-
-    bestMoveVisible = !bestMoveVisible;
-
-    const chess = new Chess(fens[currentIndex]);
-
-    // drawBoard will draw the arrow when enabled.
-
-    drawBoard(chess, currentIndex);
-
-    status.textContent = bestMoveVisible
-        ? "Engine best move: " + formatUciMove(result.bestMove)
-        : "Best move arrow hidden.";
-
-    displayMoves();
 }
 
 /* =========================================
@@ -836,11 +833,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
 
             square.className =
                 "square " +
-                (
-                    (row + col) % 2 === 0
-                        ? "light"
-                        : "dark"
-                );
+                ((row + col) % 2 === 0 ? "light" : "dark");
 
             const piece = position[row][col];
 
@@ -851,18 +844,15 @@ function drawBoard(chess, moveIndex = currentIndex) {
 
                 const img = document.createElement("img");
 
-                const color =
-                    piece.color === "w" ? "w" : "b";
+                const color = piece.color === "w" ? "w" : "b";
 
                 const type = {
-
                     k: "K",
                     q: "Q",
                     r: "R",
                     b: "B",
                     n: "N",
                     p: "P"
-
                 }[piece.type];
 
                 img.src =
@@ -872,13 +862,12 @@ function drawBoard(chess, moveIndex = currentIndex) {
                     `${color === "w" ? "White" : "Black"} ${piece.type}`;
 
                 img.className = "piece-image";
-
                 img.draggable = false;
 
                 square.appendChild(img);
             }
 
-            /* CLASSIFICATION BADGE */
+            // Classification badge beside the moved piece.
 
             if (
                 lastMove &&
@@ -887,60 +876,31 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 squareName === lastMove.to
             ) {
 
-                const badge =
-                    document.createElement("span");
+                const badge = document.createElement("span");
 
-                badge.className =
-                    "move-evaluation-badge";
-
-                badge.textContent =
-                    lastClassification.symbol;
-
-                badge.title =
-                    lastClassification.label;
-
-                badge.setAttribute(
-                    "aria-label",
-                    lastClassification.label
-                );
+                badge.className = "move-evaluation-badge";
+                badge.textContent = lastClassification.symbol;
+                badge.title = lastClassification.label;
 
                 Object.assign(badge.style, {
-
                     position: "absolute",
                     top: "2px",
                     right: "2px",
-
                     width: "23px",
                     height: "23px",
                     minWidth: "23px",
-
                     borderRadius: "50%",
-
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-
-                    background:
-                        lastClassification.color,
-
+                    background: lastClassification.color,
                     color: "#ffffff",
-
-                    border:
-                        "2px solid rgba(255,255,255,0.95)",
-
-                    boxShadow:
-                        "0 1px 4px rgba(0,0,0,0.55)",
-
+                    border: "2px solid rgba(255,255,255,0.95)",
+                    boxShadow: "0 1px 4px rgba(0,0,0,0.55)",
                     fontFamily: "Arial, sans-serif",
-
-                    fontSize:
-                        lastClassification.symbol.length > 1
-                            ? "10px"
-                            : "13px",
-
+                    fontSize: lastClassification.symbol.length > 1 ? "10px" : "13px",
                     fontWeight: "900",
                     lineHeight: "1",
-
                     zIndex: "5",
                     pointerEvents: "none",
                     boxSizing: "border-box"
@@ -949,16 +909,11 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 square.appendChild(badge);
             }
 
-            /* COORDINATES */
-
             if (col === 0) {
 
-                const rank =
-                    document.createElement("span");
+                const rank = document.createElement("span");
 
-                rank.className =
-                    "square-coordinate";
-
+                rank.className = "square-coordinate";
                 rank.textContent = 8 - row;
 
                 square.appendChild(rank);
@@ -966,12 +921,9 @@ function drawBoard(chess, moveIndex = currentIndex) {
 
             if (row === 7) {
 
-                const file =
-                    document.createElement("span");
+                const file = document.createElement("span");
 
-                file.className =
-                    "square-coordinate";
-
+                file.className = "square-coordinate";
                 file.textContent = "abcdefgh"[col];
 
                 square.appendChild(file);
@@ -981,7 +933,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
         }
     }
 
-    // Display the arrow once, if enabled.
+    // Display best move arrow when enabled.
 
     if (
         bestMoveVisible &&
@@ -996,20 +948,49 @@ function drawBoard(chess, moveIndex = currentIndex) {
 }
 
 /* =========================================
-   SHOW A POSITION
+   SHOW / HIDE BEST MOVE
+========================================= */
+
+function toggleBestMove() {
+
+    const result = moveResults[currentIndex];
+
+    if (
+        !result ||
+        !isValidUci(result.bestMove)
+    ) {
+
+        status.textContent =
+            "No legal best move is available.";
+
+        return;
+    }
+
+    bestMoveVisible = !bestMoveVisible;
+
+    drawBoard(
+        new Chess(fens[currentIndex]),
+        currentIndex
+    );
+
+    status.textContent = bestMoveVisible
+        ? "Engine best move: " + formatUciMove(result.bestMove)
+        : "Best move arrow hidden.";
+
+    displayMoves();
+}
+
+/* =========================================
+   SHOW POSITION
 ========================================= */
 
 function showPosition(index) {
 
-    if (
-        index < 0 ||
-        index >= fens.length
-    ) {
+    if (index < 0 || index >= fens.length) {
         return;
     }
 
     currentIndex = index;
-
     bestMoveVisible = false;
 
     const chess = new Chess(fens[index]);
@@ -1025,6 +1006,12 @@ function showPosition(index) {
     bestMove.textContent = result
         ? "Best Move: " + formatUciMove(result.bestMove)
         : "Best Move: --";
+
+    // Update the left-side evaluation bar.
+
+    updateEvaluationBar(
+        result ? result.score : 0
+    );
 
     status.textContent =
         index === 0
@@ -1050,27 +1037,20 @@ function displayMoves() {
         return;
     }
 
-    const navigation =
-        document.createElement("div");
+    const navigation = document.createElement("div");
 
-    navigation.className =
-        "move-navigation";
+    navigation.className = "move-navigation";
 
-    const previous =
-        document.createElement("button");
+    const previous = document.createElement("button");
 
     previous.textContent = "← Previous";
-
-    previous.disabled =
-        currentIndex === 0;
+    previous.disabled = currentIndex === 0;
 
     previous.onclick = () => {
-
         showPosition(currentIndex - 1);
     };
 
-    const next =
-        document.createElement("button");
+    const next = document.createElement("button");
 
     next.textContent = "Next →";
 
@@ -1078,11 +1058,8 @@ function displayMoves() {
         currentIndex >= positions.length;
 
     next.onclick = () => {
-
         showPosition(currentIndex + 1);
     };
-
-    /* SHOW BEST MOVE BUTTON */
 
     const showBestButton =
         document.createElement("button");
@@ -1106,70 +1083,48 @@ function displayMoves() {
 
     moveList.appendChild(navigation);
 
-    /* MOVE CLASSIFICATIONS */
+    const list = document.createElement("div");
 
-    const list =
-        document.createElement("div");
-
-    list.className =
-        "move-classifications";
+    list.className = "move-classifications";
 
     moveResults.forEach((result, index) => {
 
         if (index === 0) return;
 
-        const item =
-            document.createElement("button");
+        const item = document.createElement("button");
 
         item.className = "move-item";
 
-        const moveNumber =
-            Math.ceil(index / 2);
-
-        const side =
-            index % 2 === 1 ? "." : "...";
+        const moveNumber = Math.ceil(index / 2);
+        const side = index % 2 === 1 ? "." : "...";
 
         if (index === currentIndex) {
-
             item.classList.add("active-move");
         }
 
-        const number =
-            document.createElement("span");
+        const number = document.createElement("span");
 
         number.className = "move-number";
+        number.textContent = `${moveNumber}${side}`;
 
-        number.textContent =
-            `${moveNumber}${side}`;
-
-        const notation =
-            document.createElement("span");
+        const notation = document.createElement("span");
 
         notation.className = "move-notation";
-
         notation.textContent = result.san;
 
         const classification =
             classifications[result.classification];
 
-        const symbol =
-            document.createElement("span");
+        const symbol = document.createElement("span");
 
         symbol.className = "move-symbol";
-
-        symbol.textContent =
-            classification.symbol;
-
-        symbol.style.color =
-            classification.color;
-
-        symbol.title =
-            classification.label;
+        symbol.textContent = classification.symbol;
+        symbol.style.color = classification.color;
+        symbol.title = classification.label;
 
         item.append(number, notation);
 
         if (classification.symbol) {
-
             item.appendChild(symbol);
         }
 
@@ -1177,10 +1132,7 @@ function displayMoves() {
             `${result.san} — ${classification.label}` +
             ` (Expected-point loss: ${result.loss.toFixed(3)})`;
 
-        item.onclick = () => {
-
-            showPosition(index);
-        };
+        item.onclick = () => showPosition(index);
 
         list.appendChild(item);
     });
@@ -1189,13 +1141,12 @@ function displayMoves() {
 }
 
 /* =========================================
-   BUILD ALL GAME POSITIONS
+   BUILD GAME POSITIONS
 ========================================= */
 
 function buildGamePositions(chess) {
 
     positions = chess.history({
-
         verbose: true
     });
 
@@ -1210,7 +1161,6 @@ function buildGamePositions(chess) {
     for (const move of positions) {
 
         replay.move(move);
-
         fens.push(replay.fen());
     }
 }
@@ -1219,311 +1169,257 @@ function buildGamePositions(chess) {
    ANALYZE GAME
 ========================================= */
 
-analyzeBtn.addEventListener(
-    "click",
-    async function() {
+analyzeBtn.addEventListener("click", async function() {
 
-        const file = pgnFile.files[0];
+    const file = pgnFile.files[0];
 
-        const pastedPgn =
-            pgnPasteBox.value.trim();
+    const pastedPgn = pgnPasteBox.value.trim();
 
-        if (!pastedPgn && !file) {
+    if (!pastedPgn && !file) {
 
-            status.textContent =
-                "Please upload a PGN file or paste your PGN.";
+        status.textContent =
+            "Please upload a PGN file or paste your PGN.";
 
-            return;
+        return;
+    }
+
+    if (!engineReady) {
+
+        status.textContent =
+            "Please wait for Stockfish 19.";
+
+        return;
+    }
+
+    if (analysisRunning) return;
+
+    analysisRunning = true;
+    analyzeBtn.disabled = true;
+
+    try {
+
+        /* STEP 1: LOAD PGN */
+
+        status.textContent = "Loading PGN...";
+
+        const pgn = pastedPgn || await file.text();
+
+        const chess = new Chess();
+
+        chess.loadPgn(pgn);
+
+        displayPlayers(chess.header());
+
+        buildGamePositions(chess);
+
+        if (positions.length === 0) {
+            throw new Error("No moves found in this PGN.");
         }
 
-        if (!engineReady) {
+        moveResults = [];
+        bestMoveVisible = false;
+
+        const scores = [];
+
+        /* STEP 2: ANALYZE EVERY POSITION */
+
+        for (let i = 0; i < fens.length; i++) {
 
             status.textContent =
-                "Please wait for Stockfish 19.";
+                `Stockfish analyzing ${i + 1} of ${fens.length}...`;
 
-            return;
+            const result = await evaluatePosition(fens[i]);
+
+            const score = whiteScore(
+                result.score,
+                fens[i]
+            );
+
+            scores.push(score);
+
+            moveResults.push({
+
+                san: i === 0
+                    ? "Start"
+                    : positions[i - 1].san,
+
+                score: score,
+
+                bestMove: result.bestMove,
+
+                classification: i === 0 ? "START" : "Pending",
+
+                isBook: false,
+                isBest: false,
+                loss: 0,
+                improvement: 0
+            });
         }
 
-        if (analysisRunning) return;
+        /* STEP 3: CHECK OPENING DATABASE */
 
-        analysisRunning = true;
+        let stillInBook = true;
 
-        analyzeBtn.disabled = true;
+        for (let i = 1; i < moveResults.length; i++) {
 
-        try {
-
-            /* STEP 1: LOAD PGN */
+            if (!stillInBook) break;
 
             status.textContent =
-                "Loading PGN...";
+                `Checking opening database: move ${i}...`;
 
-            const pgn =
-                pastedPgn || await file.text();
+            const playedMove = positions[i - 1];
 
-            const chess = new Chess();
+            const playedUci =
+                playedMove.from +
+                playedMove.to +
+                (playedMove.promotion || "");
 
-            chess.loadPgn(pgn);
+            const isBook = await checkBookMove(
+                fens[i - 1],
+                playedUci
+            );
 
-            // Read usernames from the PGN headers.
+            moveResults[i].isBook = isBook;
 
-            displayPlayers(chess.header());
+            if (!isBook) {
+                stillInBook = false;
+            }
+        }
 
-            buildGamePositions(chess);
+        /* STEP 4: CLASSIFY EVERY MOVE */
 
-            if (positions.length === 0) {
+        for (let i = 1; i < moveResults.length; i++) {
 
-                throw new Error(
-                    "No moves found in this PGN."
+            const playedMove = positions[i - 1];
+
+            const playedUci =
+                playedMove.from +
+                playedMove.to +
+                (playedMove.promotion || "");
+
+            const isBest =
+                moveResults[i - 1].bestMove === playedUci;
+
+            moveResults[i].isBest = isBest;
+
+            const moverSign =
+                playedMove.color === "w" ? 1 : -1;
+
+            const sideScoreBefore =
+                scores[i - 1] * moverSign;
+
+            const sideScoreAfter =
+                scores[i] * moverSign;
+
+            const expectedBefore =
+                expectedPoints(sideScoreBefore);
+
+            const expectedAfter =
+                expectedPoints(sideScoreAfter);
+
+            const loss = Math.min(
+                1,
+                Math.max(0, expectedBefore - expectedAfter)
+            );
+
+            const improvement =
+                sideScoreAfter - sideScoreBefore;
+
+            moveResults[i].loss = loss;
+            moveResults[i].improvement = improvement;
+
+            /* BRILLIANT MOVE */
+
+            const brilliant =
+                !moveResults[i].isBook &&
+                loss <= 0.02 &&
+                sideScoreBefore < 2.0 &&
+                sideScoreAfter >= -0.5 &&
+                isPotentialSacrifice(
+                    fens[i - 1],
+                    playedMove
                 );
-            }
 
-            moveResults = [];
+            /* GREAT MOVE */
 
-            bestMoveVisible = false;
+            const legalMoves =
+                new Chess(fens[i - 1]).moves();
 
-            const scores = [];
+            const onlyLegalMove =
+                legalMoves.length === 1;
 
-            /* STEP 2: ANALYZE EVERY POSITION */
-
-            for (
-                let i = 0;
-                i < fens.length;
-                i++
-            ) {
-
-                status.textContent =
-                    `Stockfish analyzing ${i + 1} of ${fens.length}...`;
-
-                const result =
-                    await evaluatePosition(fens[i]);
-
-                const score =
-                    whiteScore(
-                        result.score,
-                        fens[i]
-                    );
-
-                scores.push(score);
-
-                moveResults.push({
-
-                    san: i === 0
-                        ? "Start"
-                        : positions[i - 1].san,
-
-                    score: score,
-
-                    bestMove: result.bestMove,
-
-                    classification:
-                        i === 0 ? "START" : "Pending",
-
-                    isBook: false,
-
-                    isBest: false,
-
-                    loss: 0,
-
-                    improvement: 0
-                });
-            }
-
-            /* STEP 3: CHECK OPENING DATABASE */
-
-            let stillInBook = true;
-
-            for (
-                let i = 1;
-                i < moveResults.length;
-                i++
-            ) {
-
-                if (!stillInBook) break;
-
-                status.textContent =
-                    `Checking opening database: move ${i}...`;
-
-                const playedMove =
-                    positions[i - 1];
-
-                const playedUci =
-                    playedMove.from +
-                    playedMove.to +
-                    (playedMove.promotion || "");
-
-                const isBook =
-                    await checkBookMove(
-                        fens[i - 1],
-                        playedUci
-                    );
-
-                moveResults[i].isBook =
-                    isBook;
-
-                if (!isBook) {
-
-                    stillInBook = false;
-                }
-            }
-
-            /* STEP 4: CLASSIFY EVERY MOVE */
-
-            for (
-                let i = 1;
-                i < moveResults.length;
-                i++
-            ) {
-
-                const playedMove =
-                    positions[i - 1];
-
-                const playedUci =
-                    playedMove.from +
-                    playedMove.to +
-                    (playedMove.promotion || "");
-
-                const engineBestMove =
-                    moveResults[i - 1].bestMove;
-
-                const isBest =
-                    engineBestMove === playedUci;
-
-                moveResults[i].isBest =
-                    isBest;
-
-                const moverSign =
-                    playedMove.color === "w"
-                        ? 1
-                        : -1;
-
-                const sideScoreBefore =
-                    scores[i - 1] * moverSign;
-
-                const sideScoreAfter =
-                    scores[i] * moverSign;
-
-                const expectedBefore =
-                    expectedPoints(sideScoreBefore);
-
-                const expectedAfter =
-                    expectedPoints(sideScoreAfter);
-
-                const loss = Math.min(
-                    1,
-                    Math.max(
-                        0,
-                        expectedBefore - expectedAfter
+            const great =
+                !isBest &&
+                !moveResults[i].isBook &&
+                loss <= 0.05 &&
+                (
+                    onlyLegalMove ||
+                    (
+                        improvement >= 0.30 &&
+                        sideScoreBefore <= 0.5 &&
+                        sideScoreAfter >= 0.5
                     )
                 );
 
-                const improvement =
-                    sideScoreAfter - sideScoreBefore;
+            /* MISSED WIN */
 
-                moveResults[i].loss = loss;
+            const previousMove =
+                i >= 2 ? moveResults[i - 1] : null;
 
-                moveResults[i].improvement =
-                    improvement;
+            const opponentMadeError =
+                previousMove &&
+                (
+                    previousMove.classification === "MISTAKE" ||
+                    previousMove.classification === "BLUNDER"
+                );
 
-                /* BRILLIANT MOVE */
+            const missedWin =
+                !isBest &&
+                opponentMadeError &&
+                expectedBefore >= 0.80 &&
+                expectedAfter < 0.80 &&
+                loss >= 0.02;
 
-                const brilliant =
-                    !moveResults[i].isBook &&
-                    loss <= 0.02 &&
-                    sideScoreBefore < 2.0 &&
-                    sideScoreAfter >= -0.5 &&
-                    isPotentialSacrifice(
-                        fens[i - 1],
-                        playedMove
-                    );
+            /* FINAL CLASSIFICATION */
 
-                /* GREAT MOVE */
+            moveResults[i].classification =
+                classifyMove({
 
-                const legalMoves =
-                    new Chess(fens[i - 1]).moves();
-
-                const onlyLegalMove =
-                    legalMoves.length === 1;
-
-                const great =
-                    !isBest &&
-                    !moveResults[i].isBook &&
-                    loss <= 0.05 &&
-                    (
-                        onlyLegalMove ||
-                        (
-                            improvement >= 0.30 &&
-                            sideScoreBefore <= 0.5 &&
-                            sideScoreAfter >= 0.5
-                        )
-                    );
-
-                /* MISSED WIN */
-
-                const previousMove =
-                    i >= 2
-                        ? moveResults[i - 1]
-                        : null;
-
-                const opponentMadeError =
-                    previousMove &&
-                    (
-                        previousMove.classification === "MISTAKE" ||
-                        previousMove.classification === "BLUNDER"
-                    );
-
-                const missedWin =
-                    !isBest &&
-                    opponentMadeError &&
-                    expectedBefore >= 0.80 &&
-                    expectedAfter < 0.80 &&
-                    loss >= 0.02;
-
-                /* FINAL CLASSIFICATION */
-
-                moveResults[i].classification =
-                    classifyMove({
-
-                        loss: loss,
-
-                        isBook:
-                            moveResults[i].isBook,
-
-                        isBest: isBest,
-
-                        brilliant: brilliant,
-
-                        great: great,
-
-                        missedWin: missedWin
-                    });
-            }
-
-            /* STEP 5: DISPLAY RESULTS */
-
-            showPosition(0);
-
-            status.textContent =
-                "Analysis complete! Player information and game review ready.";
-
-        } catch (error) {
-
-            console.error(error);
-
-            status.textContent =
-                "Analysis failed: " + error.message;
-
-        } finally {
-
-            analysisRunning = false;
-
-            analyzeBtn.disabled = false;
+                    loss,
+                    isBook: moveResults[i].isBook,
+                    isBest,
+                    brilliant,
+                    great,
+                    missedWin
+                });
         }
+
+        /* STEP 5: DISPLAY RESULTS */
+
+        showPosition(0);
+
+        status.textContent =
+            "Analysis complete! Evaluation bar updated.";
+
+    } catch (error) {
+
+        console.error(error);
+
+        status.textContent =
+            "Analysis failed: " + error.message;
+
+    } finally {
+
+        analysisRunning = false;
+        analyzeBtn.disabled = false;
     }
-);
+});
 
 /* =========================================
    INITIALIZE
 ========================================= */
+
+updateEvaluationBar(0);
 
 drawBoard(new Chess(), 0);
 
