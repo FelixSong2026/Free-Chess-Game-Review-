@@ -4,7 +4,8 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 /* =========================================
    FREE CHESS REVIEW
    Stockfish 19 + Lichess Opening Explorer
-   Expected-Points Classification System
+   PGN UPLOAD + PGN PASTE
+   Expected-Points Classifications
 ========================================= */
 
 const pgnFile = document.getElementById("pgnFile");
@@ -27,10 +28,67 @@ let moveResults = [];
 let currentIndex = 0;
 
 /* =========================================
+   PGN COPY AND PASTE INPUT
+========================================= */
+
+const pgnPasteWrapper = document.createElement("div");
+
+pgnPasteWrapper.style.cssText = `
+    width: 100%;
+    margin: 20px auto;
+`;
+
+const pgnPasteLabel = document.createElement("label");
+
+pgnPasteLabel.textContent = "Or paste your PGN here:";
+
+pgnPasteLabel.style.cssText = `
+    display: block;
+    margin-bottom: 10px;
+    color: #cbd5e1;
+    font-weight: bold;
+`;
+
+const pgnPasteBox = document.createElement("textarea");
+
+pgnPasteBox.id = "pgnPasteBox";
+
+pgnPasteBox.placeholder =
+    "Paste your chess PGN here...\n\nExample:\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5";
+
+pgnPasteBox.rows = 8;
+pgnPasteBox.spellcheck = false;
+
+pgnPasteBox.style.cssText = `
+    display: block;
+    width: 100%;
+    padding: 15px;
+    background: #111827;
+    color: #ffffff;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: monospace;
+    resize: vertical;
+    line-height: 1.6;
+`;
+
+pgnPasteWrapper.append(
+    pgnPasteLabel,
+    pgnPasteBox
+);
+
+pgnFile.insertAdjacentElement(
+    "afterend",
+    pgnPasteWrapper
+);
+
+/* =========================================
    CLASSIFICATION SYMBOLS
 ========================================= */
 
 const classifications = {
+
     BRILLIANT: {
         symbol: "!!",
         label: "Brilliant",
@@ -102,11 +160,11 @@ const classifications = {
    EXPECTED POINTS CONVERSION
 ========================================= */
 
-// Converts Stockfish pawn evaluations into an
-// approximate expected-points value between 0 and 1.
+// Converts Stockfish evaluation into an
+// approximate expected-points value.
 //
-// Positive evaluation = better for White.
-// Negative evaluation = better for Black.
+// Positive score = better for White.
+// Negative score = better for Black.
 //
 // This is an approximation, not Chess.com's
 // proprietary expected-points formula.
@@ -144,7 +202,9 @@ function startEngine() {
             }
 
             if (message === "readyok") {
+
                 engineReady = true;
+
                 status.textContent =
                     "Stockfish 19 is ready!";
             }
@@ -163,11 +223,13 @@ function startEngine() {
                 );
 
                 if (cp) {
+
                     activeRequest.score =
                         Number(cp[1]) / 100;
                 }
 
                 if (mate) {
+
                     activeRequest.score =
                         Number(mate[1]) > 0
                             ? 100
@@ -181,10 +243,13 @@ function startEngine() {
             ) {
 
                 const request = activeRequest;
+
                 activeRequest = null;
 
                 request.resolve({
+
                     score: request.score,
+
                     bestMove: message.split(" ")[1]
                 });
             }
@@ -220,26 +285,36 @@ function evaluatePosition(fen) {
     return new Promise((resolve, reject) => {
 
         if (!engine || !engineReady) {
+
             reject(
                 new Error("Stockfish is not ready.")
             );
+
             return;
         }
 
         if (activeRequest) {
+
             reject(
                 new Error("Stockfish is busy.")
             );
+
             return;
         }
 
         activeRequest = {
+
             resolve,
+
             reject,
+
             score: 0
         };
 
-        engine.postMessage("position fen " + fen);
+        engine.postMessage(
+            "position fen " + fen
+        );
+
         engine.postMessage("go depth 10");
     });
 }
@@ -264,8 +339,11 @@ async function checkBookMove(fen, playedUci) {
     try {
 
         const params = new URLSearchParams({
+
             fen: fen,
+
             moves: "20",
+
             topGames: "0"
         });
 
@@ -276,6 +354,7 @@ async function checkBookMove(fen, playedUci) {
         const response = await fetch(url);
 
         if (!response.ok) {
+
             throw new Error(
                 "Opening database unavailable."
             );
@@ -306,9 +385,6 @@ async function checkBookMove(fen, playedUci) {
    BRILLIANT MOVE DETECTION
 ========================================= */
 
-// Checks whether a valuable piece is offered
-// for capture on its destination square.
-
 function isPotentialSacrifice(fen, playedMove) {
 
     if (
@@ -324,17 +400,23 @@ function isPotentialSacrifice(fen, playedMove) {
         const after = new Chess(fen);
 
         after.move({
+
             from: playedMove.from,
+
             to: playedMove.to,
+
             promotion: playedMove.promotion
         });
 
         const opponentMoves = after.moves({
+
             verbose: true
         });
 
         return opponentMoves.some(move =>
+
             move.to === playedMove.to &&
+
             Boolean(move.captured)
         );
 
@@ -357,32 +439,27 @@ function classifyMove({
     missedWin
 }) {
 
-    // Recognized opening move.
     if (isBook) {
         return "BOOK";
     }
 
-    // Sound sacrifice that is best or near-best.
     if (brilliant) {
         return "BRILLIANT";
     }
 
-    // Missed winning opportunity.
     if (missedWin) {
         return "MISS";
     }
 
-    // Engine's exact top choice.
     if (isBest) {
         return "BEST";
     }
 
-    // Critical game-changing move.
     if (great) {
         return "GREAT";
     }
 
-    /* EXPECTED-POINTS THRESHOLDS */
+    // Expected-points thresholds.
 
     if (loss <= 0.02) {
         return "EXCELLENT";
@@ -401,6 +478,197 @@ function classifyMove({
     }
 
     return "BLUNDER";
+}
+
+/* =========================================
+   DRAW CHESSBOARD
+========================================= */
+
+function drawBoard(chess, moveIndex = currentIndex) {
+
+    board.innerHTML = "";
+
+    const position = chess.board();
+
+    // The move that led to this position.
+
+    const lastMove = moveIndex > 0
+        ? positions[moveIndex - 1]
+        : null;
+
+    const lastResult = moveIndex > 0
+        ? moveResults[moveIndex]
+        : null;
+
+    const lastClassification = lastResult
+        ? classifications[lastResult.classification]
+        : null;
+
+    for (let row = 0; row < 8; row++) {
+
+        for (let col = 0; col < 8; col++) {
+
+            const square = document.createElement("div");
+
+            square.className =
+                "square " +
+                (
+                    (row + col) % 2 === 0
+                        ? "light"
+                        : "dark"
+                );
+
+            const piece = position[row][col];
+
+            const squareName =
+                "abcdefgh"[col] + (8 - row);
+
+            /* CHESS PIECES */
+
+            if (piece) {
+
+                const img = document.createElement("img");
+
+                const color =
+                    piece.color === "w" ? "w" : "b";
+
+                const type = {
+
+                    k: "K",
+                    q: "Q",
+                    r: "R",
+                    b: "B",
+                    n: "N",
+                    p: "P"
+
+                }[piece.type];
+
+                img.src =
+                    `https://lichess1.org/assets/piece/cburnett/${color}${type}.svg`;
+
+                img.alt =
+                    `${color === "w" ? "White" : "Black"} ${piece.type}`;
+
+                img.className = "piece-image";
+
+                img.draggable = false;
+
+                square.appendChild(img);
+            }
+
+            /* =================================
+               CLASSIFICATION BADGE
+            ================================= */
+
+            if (
+                lastMove &&
+                lastClassification &&
+                lastClassification.symbol &&
+                squareName === lastMove.to
+            ) {
+
+                const badge =
+                    document.createElement("span");
+
+                badge.className =
+                    "move-evaluation-badge";
+
+                badge.textContent =
+                    lastClassification.symbol;
+
+                badge.title =
+                    lastClassification.label;
+
+                badge.setAttribute(
+                    "aria-label",
+                    lastClassification.label
+                );
+
+                Object.assign(badge.style, {
+
+                    position: "absolute",
+
+                    top: "2px",
+
+                    right: "2px",
+
+                    width: "23px",
+
+                    height: "23px",
+
+                    minWidth: "23px",
+
+                    borderRadius: "50%",
+
+                    display: "flex",
+
+                    alignItems: "center",
+
+                    justifyContent: "center",
+
+                    background:
+                        lastClassification.color,
+
+                    color: "#ffffff",
+
+                    border:
+                        "2px solid rgba(255,255,255,0.95)",
+
+                    boxShadow:
+                        "0 1px 4px rgba(0,0,0,0.55)",
+
+                    fontFamily: "Arial, sans-serif",
+
+                    fontSize:
+                        lastClassification.symbol.length > 1
+                            ? "10px"
+                            : "13px",
+
+                    fontWeight: "900",
+
+                    lineHeight: "1",
+
+                    zIndex: "5",
+
+                    pointerEvents: "none",
+
+                    boxSizing: "border-box"
+                });
+
+                square.appendChild(badge);
+            }
+
+            /* COORDINATES */
+
+            if (col === 0) {
+
+                const rank =
+                    document.createElement("span");
+
+                rank.className =
+                    "square-coordinate";
+
+                rank.textContent = 8 - row;
+
+                square.appendChild(rank);
+            }
+
+            if (row === 7) {
+
+                const file =
+                    document.createElement("span");
+
+                file.className =
+                    "square-coordinate";
+
+                file.textContent = "abcdefgh"[col];
+
+                square.appendChild(file);
+            }
+
+            board.appendChild(square);
+        }
+    }
 }
 
 /* =========================================
@@ -441,179 +709,6 @@ function showPosition(index) {
 }
 
 /* =========================================
-   DRAW CHESSBOARD
-========================================= */
-
-function drawBoard(chess, moveIndex = currentIndex) {
-
-    board.innerHTML = "";
-
-    const position = chess.board();
-
-    const lastMove = moveIndex > 0
-        ? positions[moveIndex - 1]
-        : null;
-
-    const lastResult = moveIndex > 0
-        ? moveResults[moveIndex]
-        : null;
-
-    const lastClassification = lastResult
-        ? classifications[lastResult.classification]
-        : null;
-
-    for (let row = 0; row < 8; row++) {
-
-        for (let col = 0; col < 8; col++) {
-
-            const square = document.createElement("div");
-
-            square.className =
-                "square " +
-                (
-                    (row + col) % 2 === 0
-                        ? "light"
-                        : "dark"
-                );
-
-            const piece = position[row][col];
-
-            const squareName =
-                "abcdefgh"[col] + (8 - row);
-
-            if (piece) {
-
-                const img = document.createElement("img");
-
-                const color =
-                    piece.color === "w" ? "w" : "b";
-
-                const type = {
-                    k: "K",
-                    q: "Q",
-                    r: "R",
-                    b: "B",
-                    n: "N",
-                    p: "P"
-                }[piece.type];
-
-                img.src =
-                    `https://lichess1.org/assets/piece/cburnett/${color}${type}.svg`;
-
-                img.alt =
-                    `${color === "w" ? "White" : "Black"} ${piece.type}`;
-
-                img.className = "piece-image";
-                img.draggable = false;
-
-                square.appendChild(img);
-            }
-
-            // CLASSIFICATION BADGE BESIDE THE PIECE
-
-            if (
-                lastMove &&
-                lastClassification &&
-                lastClassification.symbol &&
-                squareName === lastMove.to
-            ) {
-
-                const badge =
-                    document.createElement("span");
-
-                badge.className =
-                    "move-evaluation-badge";
-
-                badge.textContent =
-                    lastClassification.symbol;
-
-                badge.title =
-                    lastClassification.label;
-
-                badge.setAttribute(
-                    "aria-label",
-                    lastClassification.label
-                );
-
-                Object.assign(badge.style, {
-
-                    position: "absolute",
-                    top: "2px",
-                    right: "2px",
-
-                    width: "23px",
-                    height: "23px",
-                    minWidth: "23px",
-
-                    borderRadius: "50%",
-
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-
-                    background:
-                        lastClassification.color,
-
-                    color: "#ffffff",
-
-                    border:
-                        "2px solid rgba(255,255,255,0.95)",
-
-                    boxShadow:
-                        "0 1px 4px rgba(0,0,0,0.55)",
-
-                    fontFamily: "Arial, sans-serif",
-
-                    fontSize:
-                        lastClassification.symbol.length > 1
-                            ? "10px"
-                            : "13px",
-
-                    fontWeight: "900",
-                    lineHeight: "1",
-
-                    zIndex: "5",
-                    pointerEvents: "none",
-                    boxSizing: "border-box"
-                });
-
-                square.appendChild(badge);
-            }
-
-            // Coordinates.
-
-            if (col === 0) {
-
-                const rank =
-                    document.createElement("span");
-
-                rank.className =
-                    "square-coordinate";
-
-                rank.textContent = 8 - row;
-
-                square.appendChild(rank);
-            }
-
-            if (row === 7) {
-
-                const file =
-                    document.createElement("span");
-
-                file.className =
-                    "square-coordinate";
-
-                file.textContent = "abcdefgh"[col];
-
-                square.appendChild(file);
-            }
-
-            board.appendChild(square);
-        }
-    }
-}
-
-/* =========================================
    DISPLAY MOVE LIST
 ========================================= */
 
@@ -629,7 +724,7 @@ function displayMoves() {
         return;
     }
 
-    // Navigation buttons.
+    /* NAVIGATION BUTTONS */
 
     const navigation =
         document.createElement("div");
@@ -646,6 +741,7 @@ function displayMoves() {
         currentIndex === 0;
 
     previous.onclick = () => {
+
         showPosition(currentIndex - 1);
     };
 
@@ -658,6 +754,7 @@ function displayMoves() {
         currentIndex >= positions.length;
 
     next.onclick = () => {
+
         showPosition(currentIndex + 1);
     };
 
@@ -665,7 +762,7 @@ function displayMoves() {
 
     moveList.appendChild(navigation);
 
-    // Move classifications.
+    /* MOVE CLASSIFICATIONS */
 
     const list =
         document.createElement("div");
@@ -689,10 +786,11 @@ function displayMoves() {
             index % 2 === 1 ? "." : "...";
 
         if (index === currentIndex) {
+
             item.classList.add("active-move");
         }
 
-        // Move number.
+        /* MOVE NUMBER */
 
         const number =
             document.createElement("span");
@@ -702,7 +800,7 @@ function displayMoves() {
         number.textContent =
             `${moveNumber}${side}`;
 
-        // Chess notation.
+        /* CHESS NOTATION */
 
         const notation =
             document.createElement("span");
@@ -712,7 +810,7 @@ function displayMoves() {
 
         notation.textContent = result.san;
 
-        // Classification.
+        /* CLASSIFICATION SYMBOL */
 
         const classification =
             classifications[result.classification];
@@ -734,6 +832,7 @@ function displayMoves() {
         item.append(number, notation);
 
         if (classification.symbol) {
+
             item.appendChild(symbol);
         }
 
@@ -742,6 +841,7 @@ function displayMoves() {
             ` (Expected-point loss: ${result.loss.toFixed(3)})`;
 
         item.onclick = () => {
+
             showPosition(index);
         };
 
@@ -758,6 +858,7 @@ function displayMoves() {
 function buildGamePositions(chess) {
 
     positions = chess.history({
+
         verbose: true
     });
 
@@ -789,10 +890,15 @@ analyzeBtn.addEventListener(
 
         const file = pgnFile.files[0];
 
-        if (!file) {
+        const pastedPgn =
+            pgnPasteBox.value.trim();
+
+        // Pasted PGN takes priority over file upload.
+
+        if (!pastedPgn && !file) {
 
             status.textContent =
-                "Please upload a PGN file.";
+                "Please upload a PGN file or paste your PGN.";
 
             return;
         }
@@ -808,14 +914,18 @@ analyzeBtn.addEventListener(
         if (analysisRunning) return;
 
         analysisRunning = true;
+
         analyzeBtn.disabled = true;
 
         try {
 
+            /* STEP 1: LOAD PGN */
+
             status.textContent =
                 "Loading PGN...";
 
-            const pgn = await file.text();
+            const pgn =
+                pastedPgn || await file.text();
 
             const chess = new Chess();
 
@@ -834,9 +944,7 @@ analyzeBtn.addEventListener(
 
             const scores = [];
 
-            const expectedScores = [];
-
-            /* STEP 1: ANALYZE EVERY POSITION */
+            /* STEP 2: ANALYZE EVERY POSITION */
 
             for (
                 let i = 0;
@@ -858,10 +966,6 @@ analyzeBtn.addEventListener(
 
                 scores.push(score);
 
-                expectedScores.push(
-                    expectedPoints(score)
-                );
-
                 moveResults.push({
 
                     san: i === 0
@@ -876,14 +980,16 @@ analyzeBtn.addEventListener(
                         i === 0 ? "START" : "Pending",
 
                     isBook: false,
+
                     isBest: false,
 
                     loss: 0,
+
                     improvement: 0
                 });
             }
 
-            /* STEP 2: CHECK OPENING DATABASE */
+            /* STEP 3: CHECK OPENING DATABASE */
 
             let stillInBook = true;
 
@@ -915,12 +1021,16 @@ analyzeBtn.addEventListener(
                 moveResults[i].isBook =
                     isBook;
 
+                // Book recognition stops when the
+                // game leaves the recognized opening line.
+
                 if (!isBook) {
+
                     stillInBook = false;
                 }
             }
 
-            /* STEP 3: CLASSIFY EVERY MOVE */
+            /* STEP 4: CLASSIFY EVERY MOVE */
 
             for (
                 let i = 1;
@@ -945,8 +1055,7 @@ analyzeBtn.addEventListener(
                 moveResults[i].isBest =
                     isBest;
 
-                // Convert evaluation to the moving
-                // player's perspective.
+                // Evaluate from the moving player's perspective.
 
                 const moverSign =
                     playedMove.color === "w"
@@ -1057,7 +1166,7 @@ analyzeBtn.addEventListener(
                     });
             }
 
-            /* STEP 4: DISPLAY RESULTS */
+            /* STEP 5: DISPLAY RESULTS */
 
             showPosition(0);
 
@@ -1074,6 +1183,7 @@ analyzeBtn.addEventListener(
         } finally {
 
             analysisRunning = false;
+
             analyzeBtn.disabled = false;
         }
     }
