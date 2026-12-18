@@ -1848,11 +1848,16 @@ drawBoard(new Chess(), 0);
 startEngine();
 
 /* =========================================
-   25. PLAY WITH BOT
-   Separate Stockfish worker
-========================================= */
+
+// =============================================
+// 25. PLAY WITH BOT + TOP BUTTON + CHESS CLOCKS
+// =============================================
 
 (function initializePlayWithBot() {
+
+    /* =====================================
+       BOT PANEL
+    ===================================== */
 
     const botPanel = document.createElement("section");
     botPanel.id = "playWithBotPanel";
@@ -1868,32 +1873,71 @@ startEngine();
         color: #f8fafc;
         box-sizing: border-box;
         font-family: Arial, sans-serif;
+        display: none;
     `;
 
     botPanel.innerHTML = `
-        <div style="margin-bottom:18px;">
-            <h2 style="margin:0 0 7px;color:#60a5fa;font-size:25px;">
-                ♟ Play with Bot
-            </h2>
-            <p style="margin:0;color:#cbd5e1;font-size:14px;line-height:1.5;">
-                Play a game against Stockfish. Choose your side and the bot's strength.
-            </p>
+        <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:12px;
+            margin-bottom:18px;
+        ">
+            <div>
+                <h2 style="margin:0 0 7px;color:#60a5fa;font-size:25px;">
+                    ♟ Play with Bot
+                </h2>
+                <p style="margin:0;color:#cbd5e1;font-size:14px;">
+                    Play against Stockfish 19.
+                </p>
+            </div>
+
+            <button id="playBotClose"
+                type="button"
+                style="
+                    padding:10px 15px;
+                    background:#475569;
+                    color:white;
+                    border:0;
+                    border-radius:7px;
+                    font-weight:bold;
+                    cursor:pointer;
+                ">
+                Close
+            </button>
         </div>
 
         <div class="play-bot-layout">
 
             <div class="play-bot-board-column">
+
+                <div class="play-bot-clocks">
+
+                    <div id="playBotWhiteClock" class="play-bot-clock">
+                        <span>White</span>
+                        <strong id="playBotWhiteTime">05:00</strong>
+                    </div>
+
+                    <div id="playBotBlackClock" class="play-bot-clock">
+                        <span>Black</span>
+                        <strong id="playBotBlackTime">05:00</strong>
+                    </div>
+
+                </div>
+
                 <div id="playBotBoard"
-                     class="play-bot-board"
-                     aria-label="Play with bot chessboard">
+                    class="play-bot-board"
+                    aria-label="Play with bot chessboard">
                 </div>
 
                 <div id="playBotStatus"
-                     class="play-bot-status"
-                     role="status"
-                     aria-live="polite">
-                    Loading Stockfish 19 bot...
+                    class="play-bot-status"
+                    role="status"
+                    aria-live="polite">
+                    Loading Stockfish 19...
                 </div>
+
             </div>
 
             <div class="play-bot-controls">
@@ -1910,6 +1954,17 @@ startEngine();
                     <option value="stockfish">Stockfish 19</option>
                 </select>
 
+                <label class="play-bot-label" for="playBotTime">
+                    Time control
+                </label>
+
+                <select id="playBotTime" class="play-bot-select">
+                    <option value="60">1 Minute</option>
+                    <option value="180">3 Minutes</option>
+                    <option value="300" selected>5 Minutes</option>
+                    <option value="600">10 Minutes</option>
+                </select>
+
                 <label class="play-bot-label" for="playBotSide">
                     Play as
                 </label>
@@ -1920,34 +1975,40 @@ startEngine();
                 </select>
 
                 <div class="play-bot-buttons">
+
                     <button id="playBotNewGame"
-                            type="button"
-                            class="play-bot-primary"
-                            disabled>
+                        type="button"
+                        class="play-bot-primary"
+                        disabled>
                         New Game
                     </button>
 
                     <button id="playBotUndo"
-                            type="button"
-                            class="play-bot-secondary"
-                            disabled>
+                        type="button"
+                        class="play-bot-secondary"
+                        disabled>
                         Undo
                     </button>
+
                 </div>
 
                 <div class="play-bot-moves-wrap">
-                    <div class="play-bot-moves-title">Moves</div>
+                    <div class="play-bot-moves-title">
+                        Moves
+                    </div>
+
                     <div id="playBotMoves"
-                         class="play-bot-moves">
+                        class="play-bot-moves">
                         No moves yet.
                     </div>
                 </div>
 
                 <p class="play-bot-note">
-                    Strength settings are approximate. Stockfish 19 uses the
-                    highest available strength setting in the loaded Lite engine.
-                    Promotions are automatically made to a queen.
+                    Both players receive the selected time.
+                    No increment is added. Promotions automatically
+                    become queens.
                 </p>
+
             </div>
         </div>
     `;
@@ -1960,255 +2021,321 @@ startEngine();
 
     botStyle.textContent = `
         .play-bot-layout {
-            display: grid;
-            grid-template-columns: minmax(260px, 1.15fr) minmax(230px, .85fr);
-            gap: 22px;
-            align-items: start;
+            display:grid;
+            grid-template-columns:minmax(260px,1.15fr) minmax(230px,.85fr);
+            gap:22px;
+            align-items:start;
         }
 
         .play-bot-board-column {
-            min-width: 0;
+            min-width:0;
+        }
+
+        .play-bot-clocks {
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:10px;
+            width:100%;
+            max-width:520px;
+            margin:0 auto 12px;
+        }
+
+        .play-bot-clock {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:8px;
+            padding:12px;
+            border:2px solid #334155;
+            border-radius:8px;
+            background:#111827;
+            color:#cbd5e1;
+            font-size:13px;
+            box-sizing:border-box;
+            transition:border-color .15s ease;
+        }
+
+        .play-bot-clock strong {
+            color:white;
+            font-size:21px;
+            font-family:monospace;
+            font-variant-numeric:tabular-nums;
+        }
+
+        .play-bot-clock.active {
+            border-color:#60a5fa;
+            background:#172a46;
         }
 
         .play-bot-board {
-            display: grid;
-            grid-template-columns: repeat(8, minmax(0, 1fr));
-            width: 100%;
-            max-width: 520px;
-            aspect-ratio: 1 / 1;
-            margin: 0 auto;
-            overflow: hidden;
-            border: 5px solid #0f172a;
-            border-radius: 5px;
-            box-sizing: border-box;
-            user-select: none;
-            touch-action: manipulation;
+            display:grid;
+            grid-template-columns:repeat(8,minmax(0,1fr));
+            width:100%;
+            max-width:520px;
+            aspect-ratio:1/1;
+            margin:0 auto;
+            overflow:hidden;
+            border:5px solid #0f172a;
+            border-radius:5px;
+            box-sizing:border-box;
+            user-select:none;
+            touch-action:manipulation;
         }
 
         .play-bot-square {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 0;
-            min-height: 0;
-            padding: 0;
-            border: 0;
-            border-radius: 0;
-            appearance: none;
-            -webkit-appearance: none;
-            cursor: pointer;
-            box-sizing: border-box;
-            overflow: hidden;
+            position:relative;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            min-width:0;
+            min-height:0;
+            padding:0;
+            border:0;
+            border-radius:0;
+            appearance:none;
+            -webkit-appearance:none;
+            cursor:pointer;
+            box-sizing:border-box;
+            overflow:hidden;
         }
 
         .play-bot-square.light {
-            background: #f0d9b5;
+            background:#f0d9b5;
         }
 
         .play-bot-square.dark {
-            background: #b58863;
+            background:#b58863;
         }
 
-        /* Soft highlights instead of thick yellow outlines. */
-
         .play-bot-square.last-move::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            z-index: 1;
-            background: rgba(246, 226, 75, .28);
-            pointer-events: none;
+            content:"";
+            position:absolute;
+            inset:0;
+            z-index:1;
+            background:rgba(246,226,75,.28);
+            pointer-events:none;
         }
 
         .play-bot-square.selected {
-            box-shadow: inset 0 0 0 3px rgba(255, 235, 70, .95);
+            box-shadow:inset 0 0 0 3px rgba(255,235,70,.95);
         }
 
         .play-bot-square img {
-            position: relative;
-            z-index: 2;
-            display: block;
-            width: 92%;
-            height: 92%;
-            object-fit: contain;
-            pointer-events: none;
+            position:relative;
+            z-index:2;
+            display:block;
+            width:92%;
+            height:92%;
+            object-fit:contain;
+            pointer-events:none;
         }
 
         .play-bot-dot {
-            position: absolute;
-            z-index: 3;
-            width: 25%;
-            height: 25%;
-            border-radius: 50%;
-            background: rgba(15, 23, 42, .35);
-            pointer-events: none;
+            position:absolute;
+            z-index:3;
+            width:25%;
+            height:25%;
+            border-radius:50%;
+            background:rgba(15,23,42,.35);
+            pointer-events:none;
         }
 
         .play-bot-square.has-piece-target::after {
-            content: "";
-            position: absolute;
-            z-index: 3;
-            inset: 4px;
-            border: 4px solid rgba(15, 23, 42, .35);
-            border-radius: 50%;
-            pointer-events: none;
+            content:"";
+            position:absolute;
+            z-index:3;
+            inset:4px;
+            border:4px solid rgba(15,23,42,.35);
+            border-radius:50%;
+            pointer-events:none;
         }
 
-        /* Board coordinates. */
-
         .play-bot-coordinate {
-            position: absolute;
-            z-index: 4;
-            font-family: Arial, sans-serif;
-            font-size: clamp(8px, 1.5vw, 11px);
-            font-weight: 700;
-            line-height: 1;
-            opacity: .82;
-            pointer-events: none;
-            text-shadow: 0 1px 1px rgba(0,0,0,.12);
+            position:absolute;
+            z-index:4;
+            font-family:Arial,sans-serif;
+            font-size:clamp(8px,1.5vw,11px);
+            font-weight:700;
+            line-height:1;
+            opacity:.82;
+            pointer-events:none;
+            text-shadow:0 1px 1px rgba(0,0,0,.12);
         }
 
         .play-bot-coordinate.rank {
-            top: 3px;
-            left: 4px;
+            top:3px;
+            left:4px;
         }
 
         .play-bot-coordinate.file {
-            right: 4px;
-            bottom: 3px;
+            right:4px;
+            bottom:3px;
         }
 
         .play-bot-square.light .play-bot-coordinate {
-            color: #9b6b45;
+            color:#9b6b45;
         }
 
         .play-bot-square.dark .play-bot-coordinate {
-            color: #f5dfc2;
+            color:#f5dfc2;
         }
 
         .play-bot-square:focus-visible {
-            outline: 3px solid #60a5fa;
-            outline-offset: -3px;
-            z-index: 5;
+            outline:3px solid #60a5fa;
+            outline-offset:-3px;
+            z-index:5;
         }
 
         .play-bot-status {
-            max-width: 520px;
-            min-height: 42px;
-            margin: 12px auto 0;
-            padding: 11px 13px;
-            background: #111827;
-            border: 1px solid #475569;
-            border-radius: 8px;
-            color: #e2e8f0;
-            font-size: 14px;
-            line-height: 1.4;
-            box-sizing: border-box;
+            max-width:520px;
+            min-height:42px;
+            margin:12px auto 0;
+            padding:11px 13px;
+            background:#111827;
+            border:1px solid #475569;
+            border-radius:8px;
+            color:#e2e8f0;
+            font-size:14px;
+            line-height:1.4;
+            box-sizing:border-box;
         }
 
         .play-bot-controls {
-            min-width: 0;
+            min-width:0;
         }
 
         .play-bot-label {
-            display: block;
-            margin: 0 0 7px;
-            color: #cbd5e1;
-            font-size: 13px;
-            font-weight: 700;
+            display:block;
+            margin:0 0 7px;
+            color:#cbd5e1;
+            font-size:13px;
+            font-weight:700;
         }
 
         .play-bot-select {
-            display: block;
-            width: 100%;
-            margin: 0 0 17px;
-            padding: 11px 12px;
-            background: #111827;
-            color: #fff;
-            border: 1px solid #475569;
-            border-radius: 7px;
-            font-size: 14px;
-            box-sizing: border-box;
+            display:block;
+            width:100%;
+            margin:0 0 17px;
+            padding:11px 12px;
+            background:#111827;
+            color:#fff;
+            border:1px solid #475569;
+            border-radius:7px;
+            font-size:14px;
+            box-sizing:border-box;
         }
 
         .play-bot-buttons {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 9px;
-            margin: 5px 0 20px;
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:9px;
+            margin:5px 0 20px;
         }
 
         .play-bot-primary,
         .play-bot-secondary {
-            padding: 12px 10px;
-            border: 0;
-            border-radius: 7px;
-            color: white;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
+            padding:12px 10px;
+            border:0;
+            border-radius:7px;
+            color:white;
+            font-size:14px;
+            font-weight:700;
+            cursor:pointer;
         }
 
         .play-bot-primary {
-            background: #2563eb;
+            background:#2563eb;
         }
 
         .play-bot-secondary {
-            background: #475569;
+            background:#475569;
         }
 
         .play-bot-primary:disabled,
         .play-bot-secondary:disabled {
-            opacity: .45;
-            cursor: not-allowed;
+            opacity:.45;
+            cursor:not-allowed;
         }
 
         .play-bot-moves-wrap {
-            padding: 13px;
-            background: #111827;
-            border: 1px solid #334155;
-            border-radius: 8px;
+            padding:13px;
+            background:#111827;
+            border:1px solid #334155;
+            border-radius:8px;
         }
 
         .play-bot-moves-title {
-            margin-bottom: 8px;
-            color: #93c5fd;
-            font-size: 14px;
-            font-weight: 700;
+            margin-bottom:8px;
+            color:#93c5fd;
+            font-size:14px;
+            font-weight:700;
         }
 
         .play-bot-moves {
-            min-height: 42px;
-            max-height: 180px;
-            overflow-y: auto;
-            color: #e2e8f0;
-            font-family: monospace;
-            font-size: 13px;
-            line-height: 1.8;
-            overflow-wrap: anywhere;
-            white-space: pre-wrap;
+            min-height:42px;
+            max-height:180px;
+            overflow-y:auto;
+            color:#e2e8f0;
+            font-family:monospace;
+            font-size:13px;
+            line-height:1.8;
+            overflow-wrap:anywhere;
+            white-space:pre-wrap;
         }
 
         .play-bot-note {
-            margin: 13px 0 0;
-            color: #94a3b8;
-            font-size: 12px;
-            line-height: 1.5;
+            margin:13px 0 0;
+            color:#94a3b8;
+            font-size:12px;
+            line-height:1.5;
         }
 
-        @media (max-width: 700px) {
+        /* Fixed button at the top of the website. */
+
+        #openPlayWithBotButton {
+            position:fixed;
+            top:14px;
+            right:18px;
+            z-index:99999;
+            padding:12px 18px;
+            background:#2563eb;
+            color:white;
+            border:1px solid #60a5fa;
+            border-radius:9px;
+            font-family:Arial,sans-serif;
+            font-size:14px;
+            font-weight:700;
+            cursor:pointer;
+            box-shadow:0 5px 18px rgba(0,0,0,.3);
+        }
+
+        #openPlayWithBotButton:hover {
+            background:#1d4ed8;
+        }
+
+        @media(max-width:700px) {
             .play-bot-layout {
-                grid-template-columns: 1fr;
+                grid-template-columns:1fr;
             }
 
             .play-bot-controls {
-                width: 100%;
+                width:100%;
+            }
+
+            #openPlayWithBotButton {
+                top:10px;
+                right:10px;
+                padding:10px 12px;
+                font-size:12px;
             }
         }
     `;
 
     document.head.appendChild(botStyle);
+
+    /* =====================================
+       INSERT BOT PANEL
+    ===================================== */
 
     if (pgnPasteWrapper && pgnPasteWrapper.parentElement) {
         pgnPasteWrapper.insertAdjacentElement(
@@ -2218,6 +2345,48 @@ startEngine();
     } else {
         document.body.appendChild(botPanel);
     }
+
+    /* =====================================
+       TOP BUTTON
+    ===================================== */
+
+    const openBotButton = document.createElement("button");
+
+    openBotButton.id = "openPlayWithBotButton";
+    openBotButton.type = "button";
+    openBotButton.textContent = "♟ Play with Bot";
+    openBotButton.setAttribute("aria-expanded", "false");
+
+    document.body.appendChild(openBotButton);
+
+    function toggleBotPanel() {
+        const opening = botPanel.style.display === "none";
+
+        botPanel.style.display = opening ? "block" : "none";
+
+        openBotButton.textContent =
+            opening ? "✕ Close Bot" : "♟ Play with Bot";
+
+        openBotButton.setAttribute(
+            "aria-expanded",
+            String(opening)
+        );
+
+        if (opening) {
+            botPanel.scrollIntoView({
+                behavior:"smooth",
+                block:"start"
+            });
+        }
+    }
+
+    openBotButton.addEventListener(
+        "click",
+        toggleBotPanel
+    );
+
+    botPanel.querySelector("#playBotClose")
+        .addEventListener("click", toggleBotPanel);
 
     /* =====================================
        BOT ELEMENTS
@@ -2232,6 +2401,9 @@ startEngine();
     const botLevelSelect =
         botPanel.querySelector("#playBotLevel");
 
+    const botTimeSelect =
+        botPanel.querySelector("#playBotTime");
+
     const botSideSelect =
         botPanel.querySelector("#playBotSide");
 
@@ -2244,34 +2416,46 @@ startEngine();
     const botMovesElement =
         botPanel.querySelector("#playBotMoves");
 
+    const whiteClockBox =
+        botPanel.querySelector("#playBotWhiteClock");
+
+    const blackClockBox =
+        botPanel.querySelector("#playBotBlackClock");
+
+    const whiteClockText =
+        botPanel.querySelector("#playBotWhiteTime");
+
+    const blackClockText =
+        botPanel.querySelector("#playBotBlackTime");
+
     /* =====================================
-       FIVE BOT LEVELS
+       BOT LEVELS
     ===================================== */
 
     const BOT_LEVELS = {
         beginner: {
-            skill: 0,
-            depth: 5
+            skill:0,
+            depth:5
         },
 
         intermediate: {
-            skill: 5,
-            depth: 8
+            skill:5,
+            depth:8
         },
 
         advanced: {
-            skill: 12,
-            depth: 11
+            skill:12,
+            depth:11
         },
 
         tournament: {
-            skill: 18,
-            depth: 14
+            skill:18,
+            depth:14
         },
 
         stockfish: {
-            skill: 20,
-            depth: 18
+            skill:20,
+            depth:18
         }
     };
 
@@ -2286,6 +2470,7 @@ startEngine();
     let botSearchReject = null;
 
     let botThinking = false;
+    let botFlagged = false;
 
     let botGame = new Chess();
 
@@ -2293,6 +2478,150 @@ startEngine();
 
     let selectedBotSquare = null;
     let lastBotMove = null;
+
+    /* =====================================
+       CHESS CLOCK VARIABLES
+    ===================================== */
+
+    let botClockRemaining = {
+        w:300,
+        b:300
+    };
+
+    let botClockActiveColor = null;
+    let botClockInterval = null;
+    let botClockLastTick = null;
+
+    function formatBotTime(seconds) {
+        const safeSeconds = Math.max(
+            0,
+            Math.ceil(seconds)
+        );
+
+        const minutes = Math.floor(
+            safeSeconds / 60
+        );
+
+        const remainingSeconds =
+            safeSeconds % 60;
+
+        return (
+            String(minutes).padStart(2, "0") +
+            ":" +
+            String(remainingSeconds).padStart(2, "0")
+        );
+    }
+
+    function renderBotClocks() {
+
+        whiteClockText.textContent =
+            formatBotTime(botClockRemaining.w);
+
+        blackClockText.textContent =
+            formatBotTime(botClockRemaining.b);
+
+        whiteClockBox.classList.toggle(
+            "active",
+            botClockActiveColor === "w"
+        );
+
+        blackClockBox.classList.toggle(
+            "active",
+            botClockActiveColor === "b"
+        );
+    }
+
+    function stopBotClock() {
+
+        if (botClockInterval !== null) {
+            clearInterval(botClockInterval);
+        }
+
+        botClockInterval = null;
+        botClockLastTick = null;
+        botClockActiveColor = null;
+
+        renderBotClocks();
+    }
+
+    function flagBotPlayer(color) {
+
+        if (botFlagged) return;
+
+        botClockRemaining[color] = 0;
+
+        stopBotClock();
+
+        botFlagged = true;
+
+        const winner = color === "w" ? "Black" : "White";
+
+        setBotStatus(
+            `${colorName(color)} ran out of time! ${winner} wins on time.`
+        );
+
+        // Stop Stockfish if it is still thinking.
+        if (botEngine && botThinking) {
+            botEngine.postMessage("stop");
+        }
+
+        renderBotBoard();
+    }
+
+    function updateBotClock() {
+
+        if (
+            botClockActiveColor === null ||
+            botFlagged
+        ) {
+            return;
+        }
+
+        const now = Date.now();
+
+        const elapsed =
+            (now - botClockLastTick) / 1000;
+
+        botClockLastTick = now;
+
+        const color = botClockActiveColor;
+
+        botClockRemaining[color] = Math.max(
+            0,
+            botClockRemaining[color] - elapsed
+        );
+
+        renderBotClocks();
+
+        if (botClockRemaining[color] <= 0) {
+            flagBotPlayer(color);
+        }
+    }
+
+    function startBotClock(color) {
+
+        if (botFlagged || botGame.isGameOver()) {
+            return;
+        }
+
+        if (botClockInterval !== null) {
+            clearInterval(botClockInterval);
+        }
+
+        botClockActiveColor = color;
+        botClockLastTick = Date.now();
+
+        renderBotClocks();
+
+        botClockInterval = setInterval(
+            updateBotClock,
+            100
+        );
+    }
+
+    /* =====================================
+       GENERAL HELPERS
+    ===================================== */
 
     function setBotStatus(message) {
         botStatusElement.textContent = message;
@@ -2306,11 +2635,8 @@ startEngine();
         return color === "w" ? "White" : "Black";
     }
 
-    /* =====================================
-       GAME OVER DETECTION
-    ===================================== */
-
     function getBotGameOverMessage() {
+
         if (botGame.isCheckmate()) {
             return `Checkmate! ${colorName(oppositeColor(botGame.turn()))} wins.`;
         }
@@ -2339,6 +2665,7 @@ startEngine();
     ===================================== */
 
     function renderBotMoves() {
+
         const history = botGame.history();
 
         if (!history.length) {
@@ -2349,14 +2676,17 @@ startEngine();
         const rows = [];
 
         for (let i = 0; i < history.length; i += 2) {
-            const moveNumber = Math.floor(i / 2) + 1;
+
+            const moveNumber =
+                Math.floor(i / 2) + 1;
 
             rows.push(
                 `${moveNumber}. ${history[i]}${history[i + 1] ? "  " + history[i + 1] : ""}`
             );
         }
 
-        botMovesElement.textContent = rows.join("\n");
+        botMovesElement.textContent =
+            rows.join("\n");
     }
 
     /* =====================================
@@ -2364,14 +2694,15 @@ startEngine();
     ===================================== */
 
     function renderBotBoard() {
+
         botBoardElement.innerHTML = "";
 
         const position = botGame.board();
 
         const legalTargets = selectedBotSquare
             ? botGame.moves({
-                square: selectedBotSquare,
-                verbose: true
+                square:selectedBotSquare,
+                verbose:true
             }).map(move => move.to)
             : [];
 
@@ -2408,7 +2739,11 @@ startEngine();
                         ? "light"
                         : "dark");
 
-                square.setAttribute("aria-label", squareName);
+                square.setAttribute(
+                    "aria-label",
+                    squareName
+                );
+
                 square.title = squareName;
 
                 if (selectedBotSquare === squareName) {
@@ -2426,6 +2761,7 @@ startEngine();
                 }
 
                 if (piece) {
+
                     const image =
                         document.createElement("img");
 
@@ -2433,12 +2769,12 @@ startEngine();
                         piece.color === "w" ? "w" : "b";
 
                     const pieceType = {
-                        k: "K",
-                        q: "Q",
-                        r: "R",
-                        b: "B",
-                        n: "N",
-                        p: "P"
+                        k:"K",
+                        q:"Q",
+                        r:"R",
+                        b:"B",
+                        n:"N",
+                        p:"P"
                     }[piece.type];
 
                     image.src =
@@ -2453,9 +2789,15 @@ startEngine();
                 }
 
                 if (legalTargets.includes(squareName)) {
+
                     if (piece) {
-                        square.classList.add("has-piece-target");
+
+                        square.classList.add(
+                            "has-piece-target"
+                        );
+
                     } else {
+
                         const dot =
                             document.createElement("span");
 
@@ -2465,21 +2807,24 @@ startEngine();
                     }
                 }
 
-                // Coordinates match the player's board orientation.
-
+                // Rank coordinates.
                 if (viewCol === 0) {
+
                     const rankLabel =
                         document.createElement("span");
 
                     rankLabel.className =
                         "play-bot-coordinate rank";
 
-                    rankLabel.textContent = String(rank);
+                    rankLabel.textContent =
+                        String(rank);
 
                     square.appendChild(rankLabel);
                 }
 
+                // File coordinates.
                 if (viewRow === 7) {
+
                     const fileLabel =
                         document.createElement("span");
 
@@ -2502,6 +2847,8 @@ startEngine();
 
         botUndoButton.disabled =
             botThinking ||
+            botFlagged ||
+            botGame.isGameOver() ||
             botGame.history().length === 0;
 
         botNewGameButton.disabled =
@@ -2512,11 +2859,13 @@ startEngine();
     }
 
     /* =====================================
-       START SEPARATE STOCKFISH WORKER
+       START STOCKFISH WORKER
     ===================================== */
 
     function startBotEngine() {
+
         try {
+
             botEngine = new Worker(
                 "./stockfish-19-lite-single.js"
             );
@@ -2544,7 +2893,7 @@ startEngine();
                     renderBotBoard();
 
                     setBotStatus(
-                        "Bot ready. Choose a level and click New Game."
+                        "Bot ready. Choose your settings and click New Game."
                     );
 
                     return;
@@ -2554,6 +2903,7 @@ startEngine();
                     message.startsWith("bestmove ") &&
                     botSearchResolve
                 ) {
+
                     const move =
                         message.split(/\s+/)[1];
 
@@ -2569,7 +2919,7 @@ startEngine();
             botEngine.onerror = error => {
 
                 console.error(
-                    "Play with Bot engine error:",
+                    "Bot engine error:",
                     error
                 );
 
@@ -2589,7 +2939,7 @@ startEngine();
                 }
 
                 setBotStatus(
-                    "Could not load the bot. Check that stockfish-19-lite-single.js is in your repository's main folder."
+                    "Could not load Stockfish. Check your engine file."
                 );
 
                 renderBotBoard();
@@ -2602,7 +2952,7 @@ startEngine();
             console.error(error);
 
             setBotStatus(
-                "Could not start the Stockfish 19 bot."
+                "Could not start the Stockfish bot."
             );
         }
     }
@@ -2612,17 +2962,20 @@ startEngine();
     ===================================== */
 
     function requestBotMove(fen) {
+
         return new Promise((resolve, reject) => {
 
             if (!botEngine || !botEngineReady) {
+
                 reject(
-                    new Error("The bot engine is not ready yet.")
+                    new Error("The bot engine is not ready.")
                 );
 
                 return;
             }
 
             if (botSearchResolve) {
+
                 reject(
                     new Error("The bot is already thinking.")
                 );
@@ -2659,6 +3012,7 @@ startEngine();
 
         if (
             botThinking ||
+            botFlagged ||
             !botEngineReady ||
             botGame.isGameOver()
         ) {
@@ -2684,13 +3038,21 @@ startEngine();
             const uci =
                 await requestBotMove(botGame.fen());
 
+            // Do not complete a move after the clock expires.
+            if (botFlagged) return;
+
             if (
                 !uci ||
                 uci === "(none)" ||
                 uci === "0000"
             ) {
+
                 const message =
                     getBotGameOverMessage();
+
+                if (message) {
+                    stopBotClock();
+                }
 
                 setBotStatus(
                     message || "The bot has no legal move."
@@ -2710,20 +3072,22 @@ startEngine();
             }
 
             const played = botGame.move({
-                from: match[1],
-                to: match[2],
-                promotion: match[3] || "q"
+
+                from:match[1],
+                to:match[2],
+                promotion:match[3] || "q"
+
             });
 
             if (!played) {
                 throw new Error(
-                    "The bot returned a move that is not legal in this position."
+                    "The bot returned an illegal move."
                 );
             }
 
             lastBotMove = {
-                from: played.from,
-                to: played.to
+                from:played.from,
+                to:played.to
             };
 
             renderBotBoard();
@@ -2733,8 +3097,16 @@ startEngine();
                 getBotGameOverMessage();
 
             if (gameOverMessage) {
+
+                stopBotClock();
+
                 setBotStatus(gameOverMessage);
+
             } else {
+
+                // Start the human player's clock.
+                startBotClock(botGame.turn());
+
                 setBotStatus(
                     "Your turn. Make a move on the board."
                 );
@@ -2747,10 +3119,12 @@ startEngine();
                 error
             );
 
-            setBotStatus(
-                error.message ||
-                "The bot could not make a move."
-            );
+            if (!botFlagged) {
+                setBotStatus(
+                    error.message ||
+                    "The bot could not make a move."
+                );
+            }
 
         } finally {
 
@@ -2766,16 +3140,10 @@ startEngine();
 
     function handleBotSquareClick(squareName) {
 
-        if (!botEngineReady) {
-            setBotStatus(
-                "Please wait for Stockfish 19 to finish loading."
-            );
-
-            return;
-        }
-
         if (
+            !botEngineReady ||
             botThinking ||
+            botFlagged ||
             botGame.isGameOver() ||
             botGame.turn() !== humanColor
         ) {
@@ -2791,6 +3159,7 @@ startEngine();
                 clickedPiece &&
                 clickedPiece.color === humanColor
             ) {
+
                 selectedBotSquare = squareName;
 
                 renderBotBoard();
@@ -2812,6 +3181,7 @@ startEngine();
             clickedPiece &&
             clickedPiece.color === humanColor
         ) {
+
             selectedBotSquare = squareName;
 
             renderBotBoard();
@@ -2820,8 +3190,8 @@ startEngine();
         }
 
         const legalTargets = botGame.moves({
-            square: selectedBotSquare,
-            verbose: true
+            square:selectedBotSquare,
+            verbose:true
         }).map(move => move.to);
 
         if (!legalTargets.includes(squareName)) {
@@ -2840,9 +3210,11 @@ startEngine();
         try {
 
             const played = botGame.move({
-                from: selectedBotSquare,
-                to: squareName,
-                promotion: "q"
+
+                from:selectedBotSquare,
+                to:squareName,
+                promotion:"q"
+
             });
 
             if (!played) {
@@ -2850,8 +3222,8 @@ startEngine();
             }
 
             lastBotMove = {
-                from: played.from,
-                to: played.to
+                from:played.from,
+                to:played.to
             };
 
             selectedBotSquare = null;
@@ -2864,9 +3236,14 @@ startEngine();
 
             if (gameOverMessage) {
 
+                stopBotClock();
+
                 setBotStatus(gameOverMessage);
 
             } else {
+
+                // The bot's time begins immediately.
+                startBotClock(botGame.turn());
 
                 makeBotMove();
             }
@@ -2894,6 +3271,11 @@ startEngine();
             return;
         }
 
+        // Stop the previous game clock.
+        stopBotClock();
+
+        botFlagged = false;
+
         humanColor = botSideSelect.value;
 
         botGame = new Chess();
@@ -2901,6 +3283,16 @@ startEngine();
         selectedBotSquare = null;
         lastBotMove = null;
 
+        // Set both clocks to the selected time.
+        const startingTime =
+            Number(botTimeSelect.value) || 300;
+
+        botClockRemaining = {
+            w:startingTime,
+            b:startingTime
+        };
+
+        renderBotClocks();
         renderBotBoard();
         renderBotMoves();
 
@@ -2908,28 +3300,35 @@ startEngine();
             `New game started. You are ${colorName(humanColor)}.`
         );
 
+        // White always moves first.
+        // If the human chose Black, the bot starts.
+        startBotClock(botGame.turn());
+
         if (botGame.turn() !== humanColor) {
             makeBotMove();
         }
     }
 
     /* =====================================
-       UNDO MOVE
+       UNDO
     ===================================== */
 
     async function undoBotTurn() {
 
-        if (botThinking) return;
-
-        if (botGame.history().length === 0) {
+        if (
+            botThinking ||
+            botFlagged ||
+            botGame.history().length === 0
+        ) {
             return;
         }
 
+        stopBotClock();
+
         botGame.undo();
 
-        // Undo the human's previous move too when needed,
-        // so the human gets another turn.
-
+        // Also undo the human's previous move
+        // if the bot has already replied.
         if (
             botGame.history().length > 0 &&
             botGame.turn() !== humanColor
@@ -2943,17 +3342,17 @@ startEngine();
         renderBotBoard();
         renderBotMoves();
 
-        if (
-            !botGame.isGameOver() &&
-            botGame.turn() !== humanColor
-        ) {
-            setBotStatus(
-                "Bot is restoring its turn..."
-            );
+        if (botGame.turn() !== humanColor) {
+
+            startBotClock(botGame.turn());
+
+            setBotStatus("Bot is restoring its turn...");
 
             await makeBotMove();
 
         } else {
+
+            startBotClock(humanColor);
 
             setBotStatus("Move undone. Your turn.");
         }
@@ -2978,24 +3377,42 @@ startEngine();
         startNewBotGame
     );
 
-    botLevelSelect.addEventListener("change", () => {
+    botLevelSelect.addEventListener(
+        "change",
+        () => {
 
-        const levelName =
-            botLevelSelect.options[
-                botLevelSelect.selectedIndex
-            ].text;
+            const levelName =
+                botLevelSelect.options[
+                    botLevelSelect.selectedIndex
+                ].text;
 
-        setBotStatus(
-            `Bot level set to ${levelName}. Start a new game or continue playing.`
-        );
-    });
+            setBotStatus(
+                `Bot level set to ${levelName}. It will apply to the next bot move.`
+            );
+        }
+    );
+
+    botTimeSelect.addEventListener(
+        "change",
+        () => {
+
+            const timeName =
+                botTimeSelect.options[
+                    botTimeSelect.selectedIndex
+                ].text;
+
+            setBotStatus(
+                `Time control set to ${timeName}. Start a new game to apply it.`
+            );
+        }
+    );
 
     /* =====================================
-       INITIALIZE BOT
+       INITIALIZE
     ===================================== */
 
+    renderBotClocks();
     renderBotBoard();
-
     renderBotMoves();
 
     startBotEngine();
