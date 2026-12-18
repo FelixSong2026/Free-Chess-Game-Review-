@@ -5,7 +5,8 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
    FREE CHESS REVIEW
    Stockfish 19
    PGN UPLOAD + PASTE
-   CHESS.COM-STYLE PLAYER HEADERS
+   PLAYER USERNAMES + ELO
+   PLAYER CLOCKS
    EVALUATION BAR + MATE DETECTION
    MOVE CLASSIFICATIONS
    SHOW BEST MOVE
@@ -27,6 +28,7 @@ let activeRequest = null;
 let positions = [];
 let fens = [];
 let moveResults = [];
+let clockTimes = [];
 let currentIndex = 0;
 let bestMoveVisible = false;
 
@@ -44,7 +46,7 @@ boardContainer.style.cssText += `
 `;
 
 /* =========================================
-   PLAYER HEADER CREATION
+   PLAYER HEADER
 ========================================= */
 
 function createPlayerHeader(side) {
@@ -53,16 +55,13 @@ function createPlayerHeader(side) {
 
     const header = document.createElement("div");
 
-    header.className =
-        isBlack ? "black-player-header" : "white-player-header";
-
     header.style.cssText = `
         display: flex;
         align-items: center;
         gap: 9px;
         width: 100%;
         max-width: 530px;
-        min-height: 55px;
+        min-height: 58px;
         padding: 5px 10px;
         margin: ${isBlack ? "0 0 7px" : "7px 0 0"};
         box-sizing: border-box;
@@ -144,19 +143,41 @@ function createPlayerHeader(side) {
         min-height: 13px;
     `;
 
+    /* CLOCK */
+
+    const clock = document.createElement("div");
+
+    clock.textContent = "--:--";
+
+    clock.style.cssText = `
+        flex: 0 0 auto;
+        min-width: 65px;
+        padding: 8px 10px;
+        text-align: center;
+        border-radius: 5px;
+        background: ${isBlack ? "#414141" : "#f1f1f1"};
+        color: ${isBlack ? "#ffffff" : "#222222"};
+        font-family: Arial, sans-serif;
+        font-size: 19px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        box-sizing: border-box;
+    `;
+
     details.append(name, rating);
 
-    header.append(avatar, details);
+    header.append(avatar, details, clock);
 
     return {
         element: header,
         name,
-        rating
+        rating,
+        clock
     };
 }
 
 /* =========================================
-   CREATE TOP AND BOTTOM HEADERS
+   CREATE PLAYER HEADERS
 ========================================= */
 
 const blackPlayer = createPlayerHeader("Black");
@@ -164,17 +185,11 @@ const whitePlayer = createPlayerHeader("White");
 
 function displayPlayers(headers = {}) {
 
-    const whiteName =
-        String(headers.White || "").trim();
+    const whiteName = String(headers.White || "").trim();
+    const blackName = String(headers.Black || "").trim();
 
-    const blackName =
-        String(headers.Black || "").trim();
-
-    const whiteElo =
-        String(headers.WhiteElo || "").trim();
-
-    const blackElo =
-        String(headers.BlackElo || "").trim();
+    const whiteElo = String(headers.WhiteElo || "").trim();
+    const blackElo = String(headers.BlackElo || "").trim();
 
     blackPlayer.name.textContent =
         blackName && blackName !== "?"
@@ -195,10 +210,179 @@ function displayPlayers(headers = {}) {
         whiteElo && whiteElo !== "?"
             ? `${whiteElo} Elo`
             : "";
+
+    updatePlayerClocks(currentIndex);
 }
 
 /* =========================================
-   EVALUATION BAR LAYOUT
+   CLOCK HELPERS
+========================================= */
+
+// Supports:
+// [%clk 0:09:59]
+// [%clk 0:04:59.5]
+// [%clk 1:09:59]
+
+function parseClockSeconds(comment) {
+
+    const match = String(comment || "").match(
+        /\[%clk\s+(\d+(?::\d+){0,2}(?:\.\d+)?)\s*\]/i
+    );
+
+    if (!match) return null;
+
+    const parts = match[1].split(":").map(Number);
+
+    let seconds;
+
+    if (parts.length === 3) {
+
+        seconds =
+            parts[0] * 3600 +
+            parts[1] * 60 +
+            parts[2];
+
+    } else if (parts.length === 2) {
+
+        seconds =
+            parts[0] * 60 +
+            parts[1];
+
+    } else {
+
+        seconds = parts[0];
+    }
+
+    return Number.isFinite(seconds) ? seconds : null;
+}
+
+function formatClock(seconds) {
+
+    if (seconds === null || seconds === undefined) {
+        return "--:--";
+    }
+
+    const total = Math.max(0, Math.floor(seconds));
+
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+
+    if (hours > 0) {
+        return `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    return `${minutes}:${String(secs).padStart(2, "0")}`;
+}
+
+/* =========================================
+   BUILD CLOCK HISTORY FROM PGN COMMENTS
+========================================= */
+
+function buildClockHistory(chess) {
+
+    clockTimes = Array.from(
+        { length: fens.length },
+        () => ({
+            white: null,
+            black: null
+        })
+    );
+
+    let comments = [];
+
+    try {
+
+        if (typeof chess.getComments === "function") {
+            comments = chess.getComments();
+        }
+
+    } catch (error) {
+
+        console.warn("Could not read PGN clock comments.", error);
+    }
+
+    // Match each clock comment to the resulting position.
+
+    const clockByFen = new Map();
+
+    for (const item of comments) {
+
+        const seconds = parseClockSeconds(item.comment);
+
+        if (
+            seconds !== null &&
+            item.fen
+        ) {
+            clockByFen.set(item.fen, seconds);
+        }
+    }
+
+    // If the PGN contains no actual clock annotations,
+    // do not invent remaining clock times.
+
+    if (clockByFen.size === 0) {
+        return;
+    }
+
+    // Copy the last known clock values through the game.
+
+    for (let i = 1; i < fens.length; i++) {
+
+        const previous = clockTimes[i - 1];
+
+        const current = {
+            white: previous.white,
+            black: previous.black
+        };
+
+        const seconds = clockByFen.get(fens[i]);
+
+        if (seconds !== undefined) {
+
+            const movingColor = positions[i - 1].color;
+
+            if (movingColor === "w") {
+                current.white = seconds;
+            } else {
+                current.black = seconds;
+            }
+        }
+
+        clockTimes[i] = current;
+    }
+}
+
+/* =========================================
+   UPDATE PLAYER CLOCKS
+========================================= */
+
+function updatePlayerClocks(index) {
+
+    const clocks = clockTimes[index] || {
+        white: null,
+        black: null
+    };
+
+    whitePlayer.clock.textContent =
+        formatClock(clocks.white);
+
+    blackPlayer.clock.textContent =
+        formatClock(clocks.black);
+
+    whitePlayer.clock.title =
+        clocks.white === null
+            ? "Clock information not available in this PGN"
+            : "White remaining time";
+
+    blackPlayer.clock.title =
+        clocks.black === null
+            ? "Clock information not available in this PGN"
+            : "Black remaining time";
+}
+
+/* =========================================
+   EVALUATION BAR
 ========================================= */
 
 const boardRow = document.createElement("div");
@@ -212,8 +396,6 @@ boardRow.style.cssText = `
     max-width: 530px;
     margin: 0 auto;
 `;
-
-boardContainer.insertBefore(boardRow, board);
 
 const evaluationColumn = document.createElement("div");
 
@@ -331,17 +513,22 @@ Object.assign(board.style, {
 
 boardRow.append(evaluationColumn, board);
 
-/* =========================================
-   INSERT PLAYER HEADERS
-========================================= */
-
-// Black appears above the board.
-// White appears below the board.
+// Arrange:
+// Black header
+// Evaluation bar + board
+// White header
 
 boardContainer.insertBefore(
     blackPlayer.element,
-    boardRow
+    board
 );
+
+boardContainer.insertBefore(
+    boardRow,
+    board
+);
+
+boardRow.append(evaluationColumn, board);
 
 boardContainer.insertBefore(
     whitePlayer.element,
@@ -365,7 +552,7 @@ function expectedPoints(score) {
 }
 
 /* =========================================
-   EVALUATION FORMAT
+   EVALUATION FORMATTING
 ========================================= */
 
 function formatEvaluation(score, mate = null) {
@@ -391,7 +578,8 @@ function formatEvaluation(score, mate = null) {
 function updateEvaluationBar(score = 0, mate = null) {
 
     const isMate =
-        mate !== null && mate !== undefined;
+        mate !== null &&
+        mate !== undefined;
 
     const whiteWinning = isMate
         ? mate >= 0
@@ -592,7 +780,9 @@ function formatUciMove(uci) {
     const promotion = uci.substring(4);
 
     return `${from} → ${to}` +
-        (promotion ? ` = ${promotion.toUpperCase()}` : "");
+        (promotion
+            ? ` = ${promotion.toUpperCase()}`
+            : "");
 }
 
 /* =========================================
@@ -628,29 +818,45 @@ function startEngine() {
                 message.startsWith("info ")
             ) {
 
-                const cp = message.match(
-                    /score cp (-?\d+)/
+                const depthMatch = message.match(
+                    /\bdepth\s+(\d+)/
                 );
 
-                const mate = message.match(
-                    /score mate (-?\d+)/
-                );
+                const depth = depthMatch
+                    ? Number(depthMatch[1])
+                    : 0;
 
-                if (cp) {
+                if (depth >= activeRequest.depth) {
 
-                    activeRequest.score =
-                        Number(cp[1]) / 100;
+                    const cp = message.match(
+                        /score cp (-?\d+)/
+                    );
 
-                    activeRequest.mate = null;
-                }
+                    const mate = message.match(
+                        /score mate (-?\d+)/
+                    );
 
-                if (mate) {
+                    if (cp) {
 
-                    activeRequest.mate =
-                        Number(mate[1]);
+                        activeRequest.score =
+                            Number(cp[1]) / 100;
 
-                    activeRequest.score =
-                        Number(mate[1]) >= 0 ? 100 : -100;
+                        activeRequest.mate = null;
+                        activeRequest.depth = depth;
+                    }
+
+                    if (mate) {
+
+                        activeRequest.mate =
+                            Number(mate[1]);
+
+                        activeRequest.score =
+                            Number(mate[1]) >= 0
+                                ? 100
+                                : -100;
+
+                        activeRequest.depth = depth;
+                    }
                 }
             }
 
@@ -694,7 +900,7 @@ function startEngine() {
 }
 
 /* =========================================
-   STOCKFISH ANALYSIS
+   STOCKFISH POSITION ANALYSIS
 ========================================= */
 
 function evaluatePosition(fen) {
@@ -702,20 +908,30 @@ function evaluatePosition(fen) {
     return new Promise((resolve, reject) => {
 
         if (!engine || !engineReady) {
-            reject(new Error("Stockfish is not ready."));
+
+            reject(
+                new Error("Stockfish is not ready.")
+            );
+
             return;
         }
 
         if (activeRequest) {
-            reject(new Error("Stockfish is busy."));
+
+            reject(
+                new Error("Stockfish is busy.")
+            );
+
             return;
         }
 
         activeRequest = {
+
             resolve,
             reject,
             score: 0,
-            mate: null
+            mate: null,
+            depth: -1
         };
 
         engine.postMessage("position fen " + fen);
@@ -1038,6 +1254,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 badge.title = lastClassification.label;
 
                 Object.assign(badge.style, {
+
                     position: "absolute",
                     top: "2px",
                     right: "2px",
@@ -1150,7 +1367,8 @@ function showPosition(index) {
     const result = moveResults[index];
 
     evaluation.textContent = result
-        ? "Evaluation: " + formatEvaluation(result.score, result.mate)
+        ? "Evaluation: " +
+            formatEvaluation(result.score, result.mate)
         : "Evaluation: --";
 
     bestMove.textContent = result
@@ -1161,6 +1379,8 @@ function showPosition(index) {
         result ? result.score : 0,
         result ? result.mate : null
     );
+
+    updatePlayerClocks(index);
 
     status.textContent =
         index === 0
@@ -1211,7 +1431,9 @@ function displayMoves() {
     const showBestButton = document.createElement("button");
 
     showBestButton.textContent =
-        bestMoveVisible ? "Hide Best Move" : "Show Best Move";
+        bestMoveVisible
+            ? "Hide Best Move"
+            : "Show Best Move";
 
     showBestButton.disabled =
         !moveResults[currentIndex] ||
@@ -1305,7 +1527,6 @@ function buildGamePositions(chess) {
     for (const move of positions) {
 
         replay.move(move);
-
         fens.push(replay.fen());
     }
 }
@@ -1354,7 +1575,12 @@ analyzeBtn.addEventListener("click", async function() {
 
         buildGamePositions(chess);
 
+        // Read clock comments from the loaded PGN.
+
+        buildClockHistory(chess);
+
         if (positions.length === 0) {
+
             throw new Error("No moves found in this PGN.");
         }
 
@@ -1363,7 +1589,7 @@ analyzeBtn.addEventListener("click", async function() {
 
         const scores = [];
 
-        /* ANALYZE EVERY POSITION */
+        /* STEP 1: ANALYZE EVERY POSITION */
 
         for (let i = 0; i < fens.length; i++) {
 
@@ -1395,7 +1621,8 @@ analyzeBtn.addEventListener("click", async function() {
 
                 bestMove: result.bestMove,
 
-                classification: i === 0 ? "START" : "Pending",
+                classification:
+                    i === 0 ? "START" : "Pending",
 
                 isBook: false,
                 isBest: false,
@@ -1404,7 +1631,7 @@ analyzeBtn.addEventListener("click", async function() {
             });
         }
 
-        /* CHECK OPENING DATABASE */
+        /* STEP 2: CHECK OPENING DATABASE */
 
         let stillInBook = true;
 
@@ -1434,7 +1661,7 @@ analyzeBtn.addEventListener("click", async function() {
             }
         }
 
-        /* CLASSIFY EVERY MOVE */
+        /* STEP 3: CLASSIFY EVERY MOVE */
 
         for (let i = 1; i < moveResults.length; i++) {
 
@@ -1534,12 +1761,12 @@ analyzeBtn.addEventListener("click", async function() {
                 });
         }
 
-        /* DISPLAY RESULTS */
+        /* STEP 4: DISPLAY RESULTS */
 
         showPosition(0);
 
         status.textContent =
-            "Analysis complete! Chess.com-style player headers ready.";
+            "Analysis complete! Player names, Elo and clocks loaded.";
 
     } catch (error) {
 
@@ -1562,6 +1789,8 @@ analyzeBtn.addEventListener("click", async function() {
 displayPlayers({});
 
 updateEvaluationBar(0, null);
+
+updatePlayerClocks(0);
 
 drawBoard(new Chess(), 0);
 
