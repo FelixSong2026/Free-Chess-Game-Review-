@@ -5,8 +5,9 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
    FREE CHESS REVIEW
    Stockfish 19 + Lichess Opening Explorer
    PGN UPLOAD + PGN PASTE
-   Expected-Points Classifications
-   SHOW BEST MOVE FEATURE
+   PLAYER USERNAMES
+   EXPECTED-POINTS CLASSIFICATIONS
+   SHOW BEST MOVE
 ========================================= */
 
 const pgnFile = document.getElementById("pgnFile");
@@ -27,8 +28,148 @@ let positions = [];
 let fens = [];
 let moveResults = [];
 let currentIndex = 0;
-
 let bestMoveVisible = false;
+
+/* =========================================
+   PLAYER INFORMATION
+========================================= */
+
+// Display player names above the chessboard.
+
+const playerInfo = document.createElement("div");
+
+playerInfo.style.cssText = `
+    display: none;
+    width: 100%;
+    max-width: 500px;
+    margin: 0 auto 12px;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+`;
+
+if (board.parentElement) {
+    board.parentElement.style.flexDirection = "column";
+    board.parentElement.style.alignItems = "center";
+    board.parentElement.insertBefore(playerInfo, board);
+}
+
+function getPlayerName(value) {
+
+    const name = String(value || "").trim();
+
+    if (
+        !name ||
+        name === "?" ||
+        name.toLowerCase() === "unknown" ||
+        name.toLowerCase() === "anonymous"
+    ) {
+        return "";
+    }
+
+    return name;
+}
+
+function displayPlayers(headers = {}) {
+
+    const whiteName = getPlayerName(headers.White);
+    const blackName = getPlayerName(headers.Black);
+
+    playerInfo.innerHTML = "";
+
+    if (!whiteName && !blackName) {
+        playerInfo.style.display = "none";
+        return;
+    }
+
+    function createPlayer(label, name, color) {
+
+        if (!name) return null;
+
+        const container = document.createElement("div");
+
+        container.style.cssText = `
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            padding: 9px 13px;
+            border-radius: 8px;
+            min-width: 0;
+            flex: 1;
+        `;
+
+        const dot = document.createElement("span");
+
+        dot.style.cssText = `
+            width: 12px;
+            height: 12px;
+            min-width: 12px;
+            border-radius: 50%;
+            background: ${color};
+            border: 1px solid #94a3b8;
+        `;
+
+        const text = document.createElement("div");
+
+        text.style.cssText = `
+            min-width: 0;
+            overflow: hidden;
+        `;
+
+        const playerLabel = document.createElement("div");
+
+        playerLabel.textContent = label;
+
+        playerLabel.style.cssText = `
+            font-size: 11px;
+            color: #94a3b8;
+            margin-bottom: 3px;
+            text-transform: uppercase;
+            font-weight: bold;
+        `;
+
+        const username = document.createElement("div");
+
+        username.textContent = name;
+
+        username.title = name;
+
+        username.style.cssText = `
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: bold;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        `;
+
+        text.append(playerLabel, username);
+
+        container.append(dot, text);
+
+        return container;
+    }
+
+    const white = createPlayer(
+        "WHITE",
+        whiteName,
+        "#f8fafc"
+    );
+
+    const black = createPlayer(
+        "BLACK",
+        blackName,
+        "#171717"
+    );
+
+    if (white) playerInfo.appendChild(white);
+    if (black) playerInfo.appendChild(black);
+
+    playerInfo.style.display = "flex";
+}
 
 /* =========================================
    PGN COPY AND PASTE INPUT
@@ -57,7 +198,7 @@ const pgnPasteBox = document.createElement("textarea");
 pgnPasteBox.id = "pgnPasteBox";
 
 pgnPasteBox.placeholder =
-    "Paste your chess PGN here...\n\nExample:\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5";
+    'Paste your chess PGN here...\n\nExample:\n[White "Username1"]\n[Black "Username2"]\n\n1. e4 e5 2. Nf3 Nc6';
 
 pgnPasteBox.rows = 8;
 pgnPasteBox.spellcheck = false;
@@ -196,7 +337,9 @@ function formatUciMove(uci) {
     const promotion = uci.substring(4);
 
     return `${from} → ${to}` +
-        (promotion ? ` = ${promotion.toUpperCase()}` : "");
+        (promotion
+            ? ` = ${promotion.toUpperCase()}`
+            : "");
 }
 
 /* =========================================
@@ -241,11 +384,13 @@ function startEngine() {
                 );
 
                 if (cp) {
+
                     activeRequest.score =
                         Number(cp[1]) / 100;
                 }
 
                 if (mate) {
+
                     activeRequest.score =
                         Number(mate[1]) > 0
                             ? 100
@@ -321,9 +466,7 @@ function evaluatePosition(fen) {
         activeRequest = {
 
             resolve,
-
             reject,
-
             score: 0
         };
 
@@ -432,7 +575,6 @@ function isPotentialSacrifice(fen, playedMove) {
         return opponentMoves.some(move =>
 
             move.to === playedMove.to &&
-
             Boolean(move.captured)
         );
 
@@ -455,41 +597,23 @@ function classifyMove({
     missedWin
 }) {
 
-    if (isBook) {
-        return "BOOK";
-    }
+    if (isBook) return "BOOK";
 
-    if (brilliant) {
-        return "BRILLIANT";
-    }
+    if (brilliant) return "BRILLIANT";
 
-    if (missedWin) {
-        return "MISS";
-    }
+    if (missedWin) return "MISS";
 
-    if (isBest) {
-        return "BEST";
-    }
+    if (isBest) return "BEST";
 
-    if (great) {
-        return "GREAT";
-    }
+    if (great) return "GREAT";
 
-    if (loss <= 0.02) {
-        return "EXCELLENT";
-    }
+    if (loss <= 0.02) return "EXCELLENT";
 
-    if (loss <= 0.05) {
-        return "GOOD";
-    }
+    if (loss <= 0.05) return "GOOD";
 
-    if (loss <= 0.10) {
-        return "INACCURACY";
-    }
+    if (loss <= 0.10) return "INACCURACY";
 
-    if (loss <= 0.20) {
-        return "MISTAKE";
-    }
+    if (loss <= 0.20) return "MISTAKE";
 
     return "BLUNDER";
 }
@@ -500,13 +624,7 @@ function classifyMove({
 
 function drawBestMoveArrow(uci) {
 
-    if (!isValidUci(uci)) {
-        return;
-    }
-
-    // Make the board the reference for the SVG overlay.
-
-    board.style.position = "relative";
+    if (!isValidUci(uci)) return;
 
     const from = uci.substring(0, 2);
     const to = uci.substring(2, 4);
@@ -518,8 +636,6 @@ function drawBestMoveArrow(uci) {
 
     const toCol = files.indexOf(to[0]);
     const toRow = 8 - Number(to[1]);
-
-    // Calculate square centers in an 800 x 800 viewBox.
 
     const x1 = fromCol * 100 + 50;
     const y1 = fromRow * 100 + 50;
@@ -533,8 +649,6 @@ function drawBestMoveArrow(uci) {
     const distance = Math.hypot(dx, dy);
 
     if (distance === 0) return;
-
-    // Keep the arrow slightly away from piece centers.
 
     const startOffset = 25;
     const endOffset = 34;
@@ -559,13 +673,9 @@ function drawBestMoveArrow(uci) {
     );
 
     svg.setAttribute("viewBox", "0 0 800 800");
-
     svg.setAttribute("preserveAspectRatio", "none");
-
     svg.setAttribute("width", "100%");
     svg.setAttribute("height", "100%");
-
-    svg.setAttribute("aria-label", "Engine best move arrow");
 
     svg.style.cssText = `
         position: absolute;
@@ -576,8 +686,6 @@ function drawBestMoveArrow(uci) {
         pointer-events: none;
         overflow: visible;
     `;
-
-    // Define arrowhead.
 
     const defs = document.createElementNS(
         svgNS,
@@ -595,7 +703,6 @@ function drawBestMoveArrow(uci) {
     marker.setAttribute("refX", "5");
     marker.setAttribute("refY", "5");
     marker.setAttribute("orient", "auto");
-    marker.setAttribute("markerUnits", "strokeWidth");
     marker.setAttribute("viewBox", "0 0 10 10");
 
     const arrowHead = document.createElementNS(
@@ -636,8 +743,6 @@ function drawBestMoveArrow(uci) {
 
         svg.appendChild(rect);
     });
-
-    // Draw green arrow.
 
     const line = document.createElementNS(
         svgNS,
@@ -686,27 +791,15 @@ function toggleBestMove() {
 
     bestMoveVisible = !bestMoveVisible;
 
-    // Redraw selected position and arrow.
-
     const chess = new Chess(fens[currentIndex]);
+
+    // drawBoard will draw the arrow when enabled.
 
     drawBoard(chess, currentIndex);
 
-    if (bestMoveVisible) {
-
-        drawBestMoveArrow(result.bestMove);
-
-        status.textContent =
-            "Engine best move: " +
-            formatUciMove(result.bestMove);
-
-    } else {
-
-        status.textContent =
-            currentIndex === 0
-                ? "Starting position"
-                : "Position after " + currentIndex + " moves";
-    }
+    status.textContent = bestMoveVisible
+        ? "Engine best move: " + formatUciMove(result.bestMove)
+        : "Best move arrow hidden.";
 
     displayMoves();
 }
@@ -754,8 +847,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
             const squareName =
                 "abcdefgh"[col] + (8 - row);
 
-            /* CHESS PIECES */
-
             if (piece) {
 
                 const img = document.createElement("img");
@@ -787,7 +878,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 square.appendChild(img);
             }
 
-            /* MOVE CLASSIFICATION BADGE */
+            /* CLASSIFICATION BADGE */
 
             if (
                 lastMove &&
@@ -890,7 +981,7 @@ function drawBoard(chess, moveIndex = currentIndex) {
         }
     }
 
-    // Show the arrow again when the board is redrawn.
+    // Display the arrow once, if enabled.
 
     if (
         bestMoveVisible &&
@@ -918,8 +1009,6 @@ function showPosition(index) {
     }
 
     currentIndex = index;
-
-    // Reset the arrow when changing positions.
 
     bestMoveVisible = false;
 
@@ -960,8 +1049,6 @@ function displayMoves() {
 
         return;
     }
-
-    /* NAVIGATION BUTTONS */
 
     const navigation =
         document.createElement("div");
@@ -1009,13 +1096,7 @@ function displayMoves() {
         !moveResults[currentIndex] ||
         !isValidUci(moveResults[currentIndex].bestMove);
 
-    showBestButton.title =
-        "Display Stockfish's recommended move on the board.";
-
-    showBestButton.onclick = () => {
-
-        toggleBestMove();
-    };
+    showBestButton.onclick = toggleBestMove;
 
     navigation.append(
         previous,
@@ -1053,8 +1134,6 @@ function displayMoves() {
             item.classList.add("active-move");
         }
 
-        /* MOVE NUMBER */
-
         const number =
             document.createElement("span");
 
@@ -1063,17 +1142,12 @@ function displayMoves() {
         number.textContent =
             `${moveNumber}${side}`;
 
-        /* CHESS NOTATION */
-
         const notation =
             document.createElement("span");
 
-        notation.className =
-            "move-notation";
+        notation.className = "move-notation";
 
         notation.textContent = result.san;
-
-        /* CLASSIFICATION SYMBOL */
 
         const classification =
             classifications[result.classification];
@@ -1125,8 +1199,6 @@ function buildGamePositions(chess) {
         verbose: true
     });
 
-    // Preserve custom starting positions from PGN.
-
     const initialFen = chess.header().FEN;
 
     const replay = initialFen
@@ -1155,8 +1227,6 @@ analyzeBtn.addEventListener(
 
         const pastedPgn =
             pgnPasteBox.value.trim();
-
-        // Pasted PGN takes priority over uploaded file.
 
         if (!pastedPgn && !file) {
 
@@ -1193,6 +1263,10 @@ analyzeBtn.addEventListener(
             const chess = new Chess();
 
             chess.loadPgn(pgn);
+
+            // Read usernames from the PGN headers.
+
+            displayPlayers(chess.header());
 
             buildGamePositions(chess);
 
@@ -1317,8 +1391,6 @@ analyzeBtn.addEventListener(
                 moveResults[i].isBest =
                     isBest;
 
-                // Evaluate from the moving player's perspective.
-
                 const moverSign =
                     playedMove.color === "w"
                         ? 1
@@ -1335,8 +1407,6 @@ analyzeBtn.addEventListener(
 
                 const expectedAfter =
                     expectedPoints(sideScoreAfter);
-
-                // Expected-points loss.
 
                 const loss = Math.min(
                     1,
@@ -1433,7 +1503,7 @@ analyzeBtn.addEventListener(
             showPosition(0);
 
             status.textContent =
-                "Analysis complete! Stockfish 19 + Expected Points + Opening Book.";
+                "Analysis complete! Player information and game review ready.";
 
         } catch (error) {
 
