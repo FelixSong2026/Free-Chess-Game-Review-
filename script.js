@@ -5,10 +5,8 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
    FREE CHESS REVIEW
    Stockfish 19
    PGN UPLOAD + PASTE
-   PLAYER USERNAMES
-   CHESS.COM-STYLE EVALUATION BAR
-   WINNING-SIDE EVALUATION NUMBER
-   MATE DETECTION
+   CHESS.COM-STYLE PLAYER HEADERS
+   EVALUATION BAR + MATE DETECTION
    MOVE CLASSIFICATIONS
    SHOW BEST MOVE
 ========================================= */
@@ -38,117 +36,169 @@ let bestMoveVisible = false;
 
 const boardContainer = board.parentElement;
 
-boardContainer.style.display = "flex";
-boardContainer.style.flexDirection = "column";
-boardContainer.style.alignItems = "center";
-
-/* =========================================
-   PLAYER INFORMATION
-========================================= */
-
-const playerInfo = document.createElement("div");
-
-playerInfo.style.cssText = `
-    display: none;
+boardContainer.style.cssText += `
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     width: 100%;
-    max-width: 530px;
-    margin: 0 auto 12px;
-    justify-content: space-between;
-    gap: 10px;
 `;
 
-boardContainer.insertBefore(playerInfo, board);
+/* =========================================
+   PLAYER HEADER CREATION
+========================================= */
 
-function displayPlayers(headers = {}) {
+function createPlayerHeader(side) {
 
-    playerInfo.innerHTML = "";
+    const isBlack = side === "Black";
 
-    const whiteName = String(headers.White || "").trim();
-    const blackName = String(headers.Black || "").trim();
+    const header = document.createElement("div");
 
-    function createPlayer(label, name, color) {
+    header.className =
+        isBlack ? "black-player-header" : "white-player-header";
 
-        if (
-            !name ||
-            name === "?" ||
-            name.toLowerCase() === "unknown"
-        ) return null;
+    header.style.cssText = `
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        max-width: 530px;
+        min-height: 55px;
+        padding: 5px 10px;
+        margin: ${isBlack ? "0 0 7px" : "7px 0 0"};
+        box-sizing: border-box;
+    `;
 
-        const container = document.createElement("div");
+    /* AVATAR */
 
-        container.style.cssText = `
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            background: #1e293b;
-            border: 1px solid #334155;
-            padding: 9px 12px;
-            border-radius: 8px;
-            min-width: 0;
-            flex: 1;
-        `;
+    const avatar = document.createElement("div");
 
-        const dot = document.createElement("span");
+    avatar.style.cssText = `
+        position: relative;
+        flex: 0 0 40px;
+        width: 40px;
+        height: 40px;
+        background: ${isBlack ? "#444444" : "#bfc4ca"};
+        border-radius: 6px;
+        overflow: hidden;
+    `;
 
-        dot.style.cssText = `
-            width: 12px;
-            height: 12px;
-            min-width: 12px;
-            border-radius: 50%;
-            background: ${color};
-            border: 1px solid #94a3b8;
-        `;
+    const head = document.createElement("div");
 
-        const text = document.createElement("div");
+    head.style.cssText = `
+        position: absolute;
+        width: 13px;
+        height: 13px;
+        top: 7px;
+        left: 13.5px;
+        border-radius: 50%;
+        background: ${isBlack ? "#242424" : "#ffffff"};
+    `;
 
-        text.style.cssText = `
-            min-width: 0;
-            overflow: hidden;
-        `;
+    const shoulders = document.createElement("div");
 
-        const playerLabel = document.createElement("div");
+    shoulders.style.cssText = `
+        position: absolute;
+        width: 27px;
+        height: 16px;
+        left: 6.5px;
+        bottom: 3px;
+        border-radius: 14px 14px 3px 3px;
+        background: ${isBlack ? "#242424" : "#ffffff"};
+    `;
 
-        playerLabel.textContent = label;
+    avatar.append(head, shoulders);
 
-        playerLabel.style.cssText = `
-            font-size: 11px;
-            color: #94a3b8;
-            margin-bottom: 3px;
-            font-weight: bold;
-        `;
+    /* PLAYER DETAILS */
 
-        const username = document.createElement("div");
+    const details = document.createElement("div");
 
-        username.textContent = name;
-        username.title = name;
+    details.style.cssText = `
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+        flex: 1;
+        gap: 3px;
+    `;
 
-        username.style.cssText = `
-            color: #ffffff;
-            font-size: 14px;
-            font-weight: bold;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        `;
+    const name = document.createElement("div");
 
-        text.append(playerLabel, username);
-        container.append(dot, text);
+    name.style.cssText = `
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 700;
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    `;
 
-        return container;
-    }
+    name.textContent = side;
 
-    const white = createPlayer("WHITE", whiteName, "#f8fafc");
-    const black = createPlayer("BLACK", blackName, "#171717");
+    const rating = document.createElement("div");
 
-    if (white) playerInfo.appendChild(white);
-    if (black) playerInfo.appendChild(black);
+    rating.style.cssText = `
+        color: #a1a1aa;
+        font-size: 12px;
+        font-family: Arial, sans-serif;
+        min-height: 13px;
+    `;
 
-    playerInfo.style.display =
-        white || black ? "flex" : "none";
+    details.append(name, rating);
+
+    header.append(avatar, details);
+
+    return {
+        element: header,
+        name,
+        rating
+    };
 }
 
 /* =========================================
-   EVALUATION BAR
+   CREATE TOP AND BOTTOM HEADERS
+========================================= */
+
+const blackPlayer = createPlayerHeader("Black");
+const whitePlayer = createPlayerHeader("White");
+
+function displayPlayers(headers = {}) {
+
+    const whiteName =
+        String(headers.White || "").trim();
+
+    const blackName =
+        String(headers.Black || "").trim();
+
+    const whiteElo =
+        String(headers.WhiteElo || "").trim();
+
+    const blackElo =
+        String(headers.BlackElo || "").trim();
+
+    blackPlayer.name.textContent =
+        blackName && blackName !== "?"
+            ? blackName
+            : "Black";
+
+    whitePlayer.name.textContent =
+        whiteName && whiteName !== "?"
+            ? whiteName
+            : "White";
+
+    blackPlayer.rating.textContent =
+        blackElo && blackElo !== "?"
+            ? `${blackElo} Elo`
+            : "";
+
+    whitePlayer.rating.textContent =
+        whiteElo && whiteElo !== "?"
+            ? `${whiteElo} Elo`
+            : "";
+}
+
+/* =========================================
+   EVALUATION BAR LAYOUT
 ========================================= */
 
 const boardRow = document.createElement("div");
@@ -225,10 +275,6 @@ centerLine.style.cssText = `
     z-index: 2;
 `;
 
-/* =========================================
-   WINNING-SIDE EVALUATION NUMBER
-========================================= */
-
 const barValue = document.createElement("span");
 
 barValue.style.cssText = `
@@ -252,8 +298,6 @@ barValue.style.cssText = `
     z-index: 5;
     pointer-events: none;
 `;
-
-// Build the evaluation bar.
 
 evaluationTrack.append(
     whiteFill,
@@ -285,9 +329,23 @@ Object.assign(board.style, {
     aspectRatio: "1 / 1"
 });
 
-boardRow.append(
-    evaluationColumn,
-    board
+boardRow.append(evaluationColumn, board);
+
+/* =========================================
+   INSERT PLAYER HEADERS
+========================================= */
+
+// Black appears above the board.
+// White appears below the board.
+
+boardContainer.insertBefore(
+    blackPlayer.element,
+    boardRow
+);
+
+boardContainer.insertBefore(
+    whitePlayer.element,
+    boardRow.nextSibling
 );
 
 /* =========================================
@@ -307,7 +365,7 @@ function expectedPoints(score) {
 }
 
 /* =========================================
-   FORMAT EVALUATION
+   EVALUATION FORMAT
 ========================================= */
 
 function formatEvaluation(score, mate = null) {
@@ -333,16 +391,11 @@ function formatEvaluation(score, mate = null) {
 function updateEvaluationBar(score = 0, mate = null) {
 
     const isMate =
-        mate !== null &&
-        mate !== undefined;
-
-    // Determine which side is winning.
+        mate !== null && mate !== undefined;
 
     const whiteWinning = isMate
         ? mate >= 0
         : score >= 0;
-
-    // Update the white section.
 
     if (isMate) {
 
@@ -351,72 +404,42 @@ function updateEvaluationBar(score = 0, mate = null) {
 
     } else {
 
-        const percentage =
-            expectedPoints(score) * 100;
-
         whiteFill.style.height =
-            percentage + "%";
+            (expectedPoints(score) * 100) + "%";
     }
 
-    // Format the number.
-
-    const displayValue =
+    barValue.textContent =
         formatEvaluation(score, mate);
-
-    barValue.textContent = displayValue;
-
-    // Put the number inside the winning side.
 
     if (isMate || Math.abs(score) >= 0.05) {
 
         if (whiteWinning) {
 
-            // White advantage: number at bottom.
-
             barValue.style.bottom = "5px";
             barValue.style.top = "auto";
-
-            barValue.style.background =
-                "rgba(255,255,255,0.88)";
-
+            barValue.style.transform = "translateX(-50%)";
+            barValue.style.background = "rgba(255,255,255,0.88)";
             barValue.style.color = "#171717";
 
         } else {
 
-            // Black advantage: number at top.
-
             barValue.style.top = "5px";
             barValue.style.bottom = "auto";
-
-            barValue.style.background =
-                "rgba(23,23,23,0.90)";
-
+            barValue.style.transform = "translateX(-50%)";
+            barValue.style.background = "rgba(23,23,23,0.90)";
             barValue.style.color = "#ffffff";
         }
 
-        barValue.style.transform =
-            "translateX(-50%)";
-
     } else {
-
-        // Equal position: number in the center.
 
         barValue.style.top = "50%";
         barValue.style.bottom = "auto";
-
         barValue.style.transform =
             "translate(-50%, -50%)";
 
-        barValue.style.background =
-            "#64748b";
-
+        barValue.style.background = "#64748b";
         barValue.style.color = "#ffffff";
     }
-
-    evaluationTrack.title =
-        isMate
-            ? `Forced mate: ${displayValue}`
-            : `Evaluation: ${displayValue}`;
 }
 
 /* =========================================
@@ -446,7 +469,7 @@ const pgnPasteBox = document.createElement("textarea");
 pgnPasteBox.id = "pgnPasteBox";
 
 pgnPasteBox.placeholder =
-    'Paste your chess PGN here...\n\nExample:\n[White "Felix"]\n[Black "Opponent"]\n\n1. e4 e5 2. Nf3 Nc6';
+    'Paste your chess PGN here...\n\nExample:\n[White "Felix"]\n[Black "Opponent"]\n[WhiteElo "1200"]\n[BlackElo "1400"]\n\n1. e4 e5 2. Nf3 Nc6';
 
 pgnPasteBox.rows = 8;
 pgnPasteBox.spellcheck = false;
@@ -569,9 +592,7 @@ function formatUciMove(uci) {
     const promotion = uci.substring(4);
 
     return `${from} → ${to}` +
-        (promotion
-            ? ` = ${promotion.toUpperCase()}`
-            : "");
+        (promotion ? ` = ${promotion.toUpperCase()}` : "");
 }
 
 /* =========================================
@@ -629,9 +650,7 @@ function startEngine() {
                         Number(mate[1]);
 
                     activeRequest.score =
-                        Number(mate[1]) >= 0
-                            ? 100
-                            : -100;
+                        Number(mate[1]) >= 0 ? 100 : -100;
                 }
             }
 
@@ -647,9 +666,7 @@ function startEngine() {
                 request.resolve({
 
                     score: request.score,
-
                     mate: request.mate,
-
                     bestMove: message.split(" ")[1]
                 });
             }
@@ -677,7 +694,7 @@ function startEngine() {
 }
 
 /* =========================================
-   STOCKFISH POSITION ANALYSIS
+   STOCKFISH ANALYSIS
 ========================================= */
 
 function evaluatePosition(fen) {
@@ -685,20 +702,12 @@ function evaluatePosition(fen) {
     return new Promise((resolve, reject) => {
 
         if (!engine || !engineReady) {
-
-            reject(
-                new Error("Stockfish is not ready.")
-            );
-
+            reject(new Error("Stockfish is not ready."));
             return;
         }
 
         if (activeRequest) {
-
-            reject(
-                new Error("Stockfish is busy.")
-            );
-
+            reject(new Error("Stockfish is busy."));
             return;
         }
 
@@ -956,7 +965,6 @@ function drawBestMoveArrow(uci) {
 function drawBoard(chess, moveIndex = currentIndex) {
 
     board.innerHTML = "";
-
     board.style.position = "relative";
 
     const position = chess.board();
@@ -1030,7 +1038,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
                 badge.title = lastClassification.label;
 
                 Object.assign(badge.style, {
-
                     position: "absolute",
                     top: "2px",
                     right: "2px",
@@ -1143,15 +1150,12 @@ function showPosition(index) {
     const result = moveResults[index];
 
     evaluation.textContent = result
-        ? "Evaluation: " +
-            formatEvaluation(result.score, result.mate)
+        ? "Evaluation: " + formatEvaluation(result.score, result.mate)
         : "Evaluation: --";
 
     bestMove.textContent = result
         ? "Best Move: " + formatUciMove(result.bestMove)
         : "Best Move: --";
-
-    // Update the number on the winning side.
 
     updateEvaluationBar(
         result ? result.score : 0,
@@ -1301,6 +1305,7 @@ function buildGamePositions(chess) {
     for (const move of positions) {
 
         replay.move(move);
+
         fens.push(replay.fen());
     }
 }
@@ -1385,13 +1390,12 @@ analyzeBtn.addEventListener("click", async function() {
                     ? "Start"
                     : positions[i - 1].san,
 
-                score: score,
-                mate: mate,
+                score,
+                mate,
 
                 bestMove: result.bestMove,
 
-                classification:
-                    i === 0 ? "START" : "Pending",
+                classification: i === 0 ? "START" : "Pending",
 
                 isBook: false,
                 isBest: false,
@@ -1535,7 +1539,7 @@ analyzeBtn.addEventListener("click", async function() {
         showPosition(0);
 
         status.textContent =
-            "Analysis complete! Evaluation bar ready.";
+            "Analysis complete! Chess.com-style player headers ready.";
 
     } catch (error) {
 
@@ -1554,6 +1558,8 @@ analyzeBtn.addEventListener("click", async function() {
 /* =========================================
    INITIALIZE
 ========================================= */
+
+displayPlayers({});
 
 updateEvaluationBar(0, null);
 
