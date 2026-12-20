@@ -3,7 +3,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 
 /* =========================================
    FREE CHESS REVIEW
-   PASSWORD: felixcheckmate
+   PASSWORD: d
    Stockfish 19
    PGN UPLOAD + PASTE
    PLAYER USERNAMES + ELO + CLOCKS
