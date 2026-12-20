@@ -277,8 +277,6 @@ function createPlayerHeader(side) {
         min-height: 13px;
     `;
 
-    // Accuracy score for each player.
-
     const accuracy = document.createElement("div");
 
     accuracy.textContent = "Accuracy: --";
@@ -291,14 +289,11 @@ function createPlayerHeader(side) {
         min-height: 13px;
     `;
 
-    // Clock.
-
     const clock = document.createElement("div");
 
     clock.textContent = "--:--";
 
     clock.style.cssText = `
-
         flex: 0 0 auto;
         min-width: 65px;
         padding: 8px 10px;
@@ -364,15 +359,6 @@ function displayPlayers(headers = {}) {
 /* =========================================
    4. ACCURACY CALCULATION
 ========================================= */
-
-// This is a CAPS2-inspired approximation.
-// It is NOT Chess.com's proprietary formula.
-//
-// Inputs are expected-points losses for each
-// player's moves throughout the game.
-//
-// Perfect play = 100.
-// Larger average losses produce lower scores.
 
 function calculateAccuracy(losses) {
     if (!losses.length) return null;
@@ -542,9 +528,6 @@ Object.assign(board.style, {
    6. FIXED BOARD LAYOUT
 ========================================= */
 
-// Insert the new row before moving the board.
-// This avoids a DOM NotFoundError.
-
 boardContainer.insertBefore(
     blackPlayer.element,
     board
@@ -598,7 +581,6 @@ pgnPasteBox.rows = 8;
 pgnPasteBox.spellcheck = false;
 
 pgnPasteBox.style.cssText = `
-
     display: block;
     width: 100%;
     padding: 15px;
@@ -1200,7 +1182,6 @@ function drawBestMoveArrow(uci) {
         rect.setAttribute("height", 90);
         rect.setAttribute("rx", 9);
         rect.setAttribute("fill", "#22c55e");
-
         rect.setAttribute("opacity", "0.20");
 
         svg.appendChild(rect);
@@ -1283,8 +1264,6 @@ function drawBoard(chess, moveIndex = currentIndex) {
 
                 square.appendChild(img);
             }
-
-            // Badge beside the moved piece.
 
             if (
                 lastMove &&
@@ -1571,13 +1550,10 @@ analyzeBtn.addEventListener("click", async function() {
 
     try {
 
-        /* LOAD GAME */
-
         status.textContent = "Loading PGN...";
 
         const pgn = pastedPgn || await file.text();
 
-        // Clean Chess.com annotations while preserving clock tags.
         function cleanChessComPgn(rawPgn) {
             return String(rawPgn)
                 .replace(/\r\n?/g, "\n")
@@ -1615,9 +1591,7 @@ analyzeBtn.addEventListener("click", async function() {
         const whiteLosses = [];
         const blackLosses = [];
 
-        /* =================================
-           STEP 1: ANALYZE EVERY POSITION
-        ================================= */
+        /* STEP 1: ANALYZE EVERY POSITION */
 
         for (let i = 0; i < fens.length; i++) {
 
@@ -1661,9 +1635,7 @@ analyzeBtn.addEventListener("click", async function() {
             });
         }
 
-        /* =================================
-           STEP 2: OPENING BOOK
-        ================================= */
+        /* STEP 2: OPENING BOOK */
 
         let stillInBook = true;
 
@@ -1693,9 +1665,7 @@ analyzeBtn.addEventListener("click", async function() {
             }
         }
 
-        /* =================================
-           STEP 3: CLASSIFY MOVES + TRACK ACCURACY
-        ================================= */
+        /* STEP 3: CLASSIFY MOVES + TRACK ACCURACY */
 
         for (let i = 1; i < moveResults.length; i++) {
 
@@ -1711,9 +1681,6 @@ analyzeBtn.addEventListener("click", async function() {
 
             moveResults[i].isBest = isBest;
 
-            // Evaluation from the perspective
-            // of the player who made this move.
-
             const moverSign =
                 playedMove.color === "w" ? 1 : -1;
 
@@ -1722,9 +1689,6 @@ analyzeBtn.addEventListener("click", async function() {
 
             const sideScoreAfter =
                 scores[i] * moverSign;
-
-            // Expected points before and after
-            // the player's actual move.
 
             const expectedBefore =
                 expectedPoints(sideScoreBefore);
@@ -1745,9 +1709,6 @@ analyzeBtn.addEventListener("click", async function() {
 
             moveResults[i].loss = rawLoss;
 
-            // Book moves and exact engine-best moves
-            // receive zero accuracy penalty.
-
             const accuracyLoss =
                 moveResults[i].isBook || isBest
                     ? 0
@@ -1756,15 +1717,11 @@ analyzeBtn.addEventListener("click", async function() {
             moveResults[i].accuracyLoss =
                 accuracyLoss;
 
-            // Save each player's own move losses.
-
             if (playedMove.color === "w") {
                 whiteLosses.push(accuracyLoss);
             } else {
                 blackLosses.push(accuracyLoss);
             }
-
-            /* BRILLIANT MOVE */
 
             const brilliant =
                 !moveResults[i].isBook &&
@@ -1775,8 +1732,6 @@ analyzeBtn.addEventListener("click", async function() {
                     fens[i - 1],
                     playedMove
                 );
-
-            /* GREAT MOVE */
 
             const legalMoves =
                 new Chess(fens[i - 1]).moves();
@@ -1797,11 +1752,8 @@ analyzeBtn.addEventListener("click", async function() {
                     )
                 );
 
-            /* MISSED WIN */
-
             const previousMove =
                 i >= 2
-
                     ? moveResults[i - 1]
                     : null;
 
@@ -1818,8 +1770,6 @@ analyzeBtn.addEventListener("click", async function() {
                 expectedBefore >= 0.80 &&
                 expectedAfter < 0.80 &&
                 rawLoss >= 0.02;
-
-            /* FINAL CLASSIFICATION */
 
             moveResults[i].classification =
                 classifyMove({
@@ -1838,18 +1788,14 @@ analyzeBtn.addEventListener("click", async function() {
                 });
         }
 
-        /* =================================
-           STEP 4: CALCULATE BOTH ACCURACY SCORES
-        ================================= */
+        /* STEP 4: CALCULATE BOTH ACCURACY SCORES */
 
         updateAccuracyDisplay(
             whiteLosses,
             blackLosses
         );
 
-        /* =================================
-           STEP 5: SHOW GAME REVIEW
-        ================================= */
+        /* STEP 5: SHOW GAME REVIEW */
 
         showPosition(0);
 
@@ -2074,8 +2020,8 @@ startEngine();
             box-sizing:border-box;
             overflow:hidden;
         }
-        .play-bot-square.light { background:#f0d9b5; }
-        .play-bot-square.dark { background:#b58863; }
+        .play-bot-square.light { background:#eeeed2; }
+        .play-bot-square.dark { background:#769656; }
         .play-bot-square.last-move::before {
             content:"";
             position:absolute;
@@ -2091,9 +2037,12 @@ startEngine();
             position:relative;
             z-index:2;
             display:block;
-            width:92%;
-            height:92%;
+            width:94%;
+            height:94%;
+            max-width:100%;
+            max-height:100%;
             object-fit:contain;
+            object-position:center;
             pointer-events:none;
         }
         .play-bot-dot {
@@ -2127,8 +2076,8 @@ startEngine();
         }
         .play-bot-coordinate.rank { top:3px; left:4px; }
         .play-bot-coordinate.file { right:4px; bottom:3px; }
-        .play-bot-square.light .play-bot-coordinate { color:#9b6b45; }
-        .play-bot-square.dark .play-bot-coordinate { color:#f5dfc2; }
+        .play-bot-square.light .play-bot-coordinate { color:#617b3d; }
+        .play-bot-square.dark .play-bot-coordinate { color:#f4f4dd; }
         .play-bot-square:focus-visible {
             outline:3px solid #60a5fa;
             outline-offset:-3px;
@@ -2147,7 +2096,6 @@ startEngine();
             line-height:1.4;
             box-sizing:border-box;
         }
-
         .play-bot-label {
             display:block;
             margin:0 0 7px;
@@ -2285,9 +2233,16 @@ startEngine();
             box-shadow:0 5px 18px rgba(0,0,0,.3);
         }
         #openPlayWithBotButton:hover { background:#1d4ed8; }
-        @media(max-width:700px) {
-            .play-bot-layout { grid-template-columns:1fr; }
-            .play-bot-controls { width:100%; }
+        @media(max-width:900px) {
+            .play-bot-layout {
+                grid-template-columns:minmax(0, 1fr);
+                gap:18px;
+            }
+            .play-bot-board-column,
+            .play-bot-controls {
+                width:100%;
+                min-width:0;
+            }
             #openPlayWithBotButton {
                 top:10px;
                 right:10px;
@@ -2403,7 +2358,6 @@ startEngine();
         if (promotionResolver) {
             const resolve = promotionResolver;
             promotionResolver = null;
-
             resolve(value);
         }
     }
@@ -2764,7 +2718,7 @@ startEngine();
             const movingPiece = botGame.get(selectedBotSquare);
             const needsPromotion = movingPiece && movingPiece.type === "p" &&
                 ((movingPiece.color === "w" && squareName[1] === "8") ||
-                 (movingPiece.color === "b" && squareName[1] === "1"));
+                 (movingPiece.color === "b" && squareName[1] === "1");
 
             let promotion = null;
             if (needsPromotion) {
@@ -2818,7 +2772,6 @@ startEngine();
         renderBotMoves();
         setBotStatus(`New game started. You are ${colorName(humanColor)}.`);
 
-        // White always moves first.
         startBotClock(botGame.turn());
         if (botGame.turn() !== humanColor) makeBotMove();
     }
@@ -2830,7 +2783,6 @@ startEngine();
         closePromotionChoice(null);
         botGame.undo();
 
-        // Remove the human move too if the last position was after the bot reply.
         if (botGame.history().length > 0 && botGame.turn() !== humanColor) {
             botGame.undo();
         }
