@@ -3,7 +3,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 
 /* =========================================
    FREE CHESS REVIEW
-   PASSWORD: hello
+   PASSWORD: felixcheckmate
    Stockfish 19
    PGN UPLOAD + PASTE
    PLAYER USERNAMES + ELO + CLOCKS
@@ -17,7 +17,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
    1. PASSWORD PROTECTION
 ========================================= */
 
-const REVIEW_PASSWORD = "hello";
+const REVIEW_PASSWORD = "felixcheckmate";
 
 const passwordOverlay = document.createElement("div");
 
