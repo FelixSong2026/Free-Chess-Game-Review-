@@ -2717,8 +2717,8 @@ startEngine();
         try {
             const movingPiece = botGame.get(selectedBotSquare);
             const needsPromotion = movingPiece && movingPiece.type === "p" &&
-                ((movingPiece.color === "w" && squareName[1] === "8") ||
-                 (movingPiece.color === "b" && squareName[1] === "1");
+    ((movingPiece.color === "w" && squareName[1] === "8") ||
+     (movingPiece.color === "b" && squareName[1] === "1"));
 
             let promotion = null;
             if (needsPromotion) {
